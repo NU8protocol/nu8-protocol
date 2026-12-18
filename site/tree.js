@@ -4,18 +4,23 @@
 (function () {
   const cv = document.getElementById("tree"); if (!cv) return;
   const c = cv.getContext("2d");
-  const W = 680, H = 580, D = Math.min(window.devicePixelRatio || 1, 2);
-  const PW = Math.round(W * D), PH = Math.round(H * D);
-  cv.width = PW; cv.height = PH;
-  const SIDE = 560, TALL = 1.05;                    // the picture, in page pixels, centred in the canvas and drawn a touch taller
+  const W = 680, H = 580;                           // the scene, in its own units
+  const SIDE = 560, TALL = 1.05;                    // the picture, centred in the scene and drawn a touch taller
   const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Screen pixels per scene unit: the canvas is drawn at the exact size it takes on this screen, so the
+  // browser never rescales it (a rescaled canvas is what makes small characters look soft).
+  const density = () => Math.max(0.5, Math.min(3, (cv.getBoundingClientRect().width || W) / W * (window.devicePixelRatio || 1)));
+  let D = 1, PW = 0, PH = 0, sprites = [], atlas = null, gold = [];
   const img = new Image();
-  img.onload = start; img.src = cv.dataset.src || "assets/tree.png";
+  img.onload = start; img.src = cv.dataset.src || (density() * SIDE > 1000 ? "assets/tree-2x.png" : "assets/tree.png");
 
-  function start() {
+  function build() {
+    D = density(); PW = Math.round(W * D); PH = Math.round(H * D);
+    cv.width = PW; cv.height = PH;
     // The picture at the canvas's own resolution, its black made transparent so it sits on the page.
     const sp = document.createElement("canvas"); sp.width = PW; sp.height = PH;
     const sc = sp.getContext("2d", { willReadFrequently: true });
+    sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = "high";
     sc.drawImage(img, Math.round((W - SIDE) / 2 * D), Math.round((H - SIDE * TALL) / 2 * D), Math.round(SIDE * D), Math.round(SIDE * TALL * D));
     const im = sc.getImageData(0, 0, PW, PH), d = im.data;
     for (let p = 0; p < d.length; p += 4) {
@@ -47,7 +52,7 @@
     }
 
     // One sprite per character, packed into an atlas that holds only that character's own pixels.
-    const AW = 2048, sprites = []; let ax = 0, ay = 0, rowH = 0;
+    const AW = 2048; let ax = 0, ay = 0, rowH = 0; sprites = []; gold = [];
     for (let g = 0; g < groups.length; g++) {
       let x0 = GW, y0 = GH, x1 = 0, y1 = 0;
       for (const q of groups[g]) { const x = q % GW, y = (q - x) / GW; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -57,8 +62,8 @@
       s.cx = (s.x + s.w / 2) / D; s.cy = (s.y + s.h / 2) / D; s.ph = s.cx * 0.03 + s.cy * 0.018;
       sprites.push(s);
     }
-    const atlas = document.createElement("canvas"); atlas.width = AW; atlas.height = ay + rowH + 2;
-    const ac = atlas.getContext("2d"), aim = ac.createImageData(atlas.width, atlas.height), ad = aim.data, gold = [];
+    atlas = document.createElement("canvas"); atlas.width = AW; atlas.height = ay + rowH + 2;
+    const ac = atlas.getContext("2d"), aim = ac.createImageData(atlas.width, atlas.height), ad = aim.data;
     for (const s of sprites) {
       let r = 0, b = 0;
       for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
@@ -70,7 +75,11 @@
       if (b < r * 0.55 && s.cy < H * 0.6 && s.cy > H * 0.3) gold.push(s);
     }
     ac.putImageData(aim, 0, 0);
+    cv.dataset.sprites = sprites.length; cv.dataset.density = D.toFixed(3);
+  }
 
+  function start() {
+    build();
     const ptr = { x: -999, y: -999, on: false, vx: 0, vy: 0 };
     const at = (e) => { const q = cv.getBoundingClientRect(), x = (e.clientX - q.left) * W / q.width, y = (e.clientY - q.top) * H / q.height; ptr.vx = ptr.on ? x - ptr.x : 0; ptr.vy = ptr.on ? y - ptr.y : 0; ptr.x = x; ptr.y = y; ptr.on = true; };
     cv.addEventListener("pointermove", at); cv.addEventListener("pointerdown", at);
@@ -119,6 +128,10 @@
       last = now; draw((now - t0) / 1000);
     }
     (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { draw(0); if (!still) requestAnimationFrame(loop); });
-    cv.dataset.sprites = sprites.length;
+    // The page was resized or zoomed: cut the characters again at the new size.
+    let again = 0;
+    const refit = () => { clearTimeout(again); again = setTimeout(() => { if (Math.abs(density() - D) > 0.02) { build(); draw((performance.now() - t0) / 1000); } }, 250); };
+    window.addEventListener("resize", refit);
+    if ("ResizeObserver" in window) new ResizeObserver(refit).observe(cv);
   }
 })();

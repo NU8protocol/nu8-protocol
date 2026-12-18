@@ -16,7 +16,7 @@ await step("page", async () => {
   const p = await get(site + "/");
   ok("the page answers", p.status === 200 && p.text.includes("The first Zcash NU8 transaction protocol on Solana."));
   ok("the page names no leftover placeholder", !p.text.includes("%%"));
-  for (const f of ["app.js", "tree.js", "style.css", "assets/engine.js", "assets/tree.png", "assets/icon.png", "assets/banner.png", "llms.txt", "source/", "source/v7.mjs", "source/bonsai.mjs"]) { const r = await get(site + "/" + f); ok("/" + f, r.status === 200 && r.text.length > 200); }
+  for (const f of ["app.js", "tree.js", "style.css", "assets/engine.js", "assets/tree.png", "assets/tree-2x.png", "assets/icon.png", "assets/banner.png", "llms.txt", "source/", "source/v7.mjs", "source/bonsai.mjs"]) { const r = await get(site + "/" + f); ok("/" + f, r.status === 200 && r.text.length > 200); }
 });
 let health = null;
 await step("health", async () => {
