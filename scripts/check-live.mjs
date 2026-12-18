@@ -22,7 +22,7 @@ let health = null;
 await step("health", async () => {
   const h = (await get(api + "/v1/health")).json; health = h;
   ok("/v1/health says NU8 is active on mainnet", h && h.ok && h.zcash.nu8Active, h && "height " + h.zcash.height);
-  ok("no server key, no custody", h.engine.serverKeys === "none" && h.engine.custody === "none");
+  ok("the move holds no server key and no custody", h.engine.serverKeys === "none" && h.engine.custody === "none");
   ok("public addresses are the site's own", h.links.site === site && h.links.api === api, h.links.api);
   ok("the Solana route answers", h.solanaRoute.open === true);
 });
@@ -77,6 +77,24 @@ await step("route", async () => {
   ok("the bridge waits for that deposit", (await get(api + "/v1/route/status?deposit=" + so.depositAddress)).json.status === "PENDING_DEPOSIT");
   const mixed = "u1pg2aaph7jp8rpf6yhsza25722sg5fcn3vaca6ze27hqjw7jvvhhuxkpcg0ge9xh6drsgdkda8qjq5chpehkcpxf87rnjryjqwymdheptpvnljqqrjqzjwkc2ma6hcq666kgwfytxwac8eyex6ndgr6ezte66706e3vaqrd25dzvzkc69kw0jgywtd0cmq52q5lkw6uh7hyvzjse8ksx";
   ok("a shielded route refuses an address that could land in the open", (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05", payer: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", shielded: mixed, manual: true })).status === 400);
+});
+await step("launchpad", async () => {
+  const page = await get(site + "/pad");
+  ok("the launchpad page answers", page.status === 200 && page.text.includes("The launchpad where fees become ZEC behind Bonsai."));
+  ok("its script is served", (await get(site + "/pad.js")).status === 200);
+  const p = (await get(api + "/v1/pad")).json;
+  ok("/v1/pad says what the launchpad is", p && ["open", "setup", "closed"].includes(p.mode) && p.rules.fees.toVault === 0.8, p && p.mode);
+  ok("health tells the launchpad's custody apart", health.launchpad && health.launchpad.mode === p.mode && /holds the key/.test(health.launchpad.custody));
+  const list = (await get(api + "/v1/pad/coins")).json;
+  ok("the coins list answers", Array.isArray(list.coins), list.coins.length + " listed");
+  ok("the scheduler's route refuses a stranger", (await get(api + "/v1/pad/tick")).status === 401);
+  ok("an unknown coin is 404", (await get(api + "/v1/pad/coin?id=zzzzzzzzzzzz")).status === 404);
+  if (p.mode !== "open") { ok("a launch is refused while it is not open", (await post(api + "/v1/pad/coins", { name: "Check", symbol: "CHK" })).status === 503, p.why); return; }
+  const q = (await get(api + "/v1/pad/quote?percent=1")).json;
+  ok("a first buy is priced on mainnet", Number(q.requiredSol) > 0.03 && q.coins > 9_000_000, q.requiredSol + " SOL for 1%");
+  ok("a launch with no image is refused", (await post(api + "/v1/pad/coins", { name: "Check", symbol: "CHK", devSolAddress: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" })).status === 400);
+  const tok = (await get(api + "/v1/pad/coin?id=nu8")).json;
+  ok("the $NU8 vault is a Bonsai address read on Zcash", tok.vault && /^tu1/.test(tok.vault.address) && tok.vault.heldZat !== undefined, tok.vault && tok.vault.address.slice(0, 14));
 });
 await step("relay", async () => {
   ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);

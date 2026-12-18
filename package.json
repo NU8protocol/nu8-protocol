@@ -14,10 +14,13 @@
   "dependencies": {
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.0",
+    "@raydium-io/raydium-sdk-v2": "^0.2.88-alpha",
     "@scure/bip32": "^2.5.0",
     "@scure/bip39": "^2.5.0",
     "@solana/spl-token": "^0.4.13",
-    "@solana/web3.js": "^1.98.4"
+    "@solana/web3.js": "^1.98.4",
+    "@vercel/blob": "^2.9.0",
+    "bn.js": "^5.2.5"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

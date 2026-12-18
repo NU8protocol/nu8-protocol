@@ -44,6 +44,24 @@ GET  /api/v1/proof           transactions written by this engine
 GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
 GET  /api/v1/openapi.json    machine-readable list
 
+## Launchpad (%%ORIGIN%%/pad)
+
+A coin launched here goes live on Raydium LaunchLab from a wallet made for it alone. Its trading fees are claimed,
+turned into native ZEC and locked in the coin's own vault on Zcash, a Bonsai output written by this engine. Burning
+the coin pays the burner's share of the vault to a Zcash address. Read /api/v1/pad first: it says whether the
+launchpad is open.
+
+GET  /api/v1/pad             open or not, fees, rules
+GET  /api/v1/pad/quote       price a first buy and the deposit a launch needs {percent | sol}
+POST /api/v1/pad/coins       create a coin {name, symbol, image, devBuyPercent | devBuySol, devSolAddress, devZecAddress, payWith}
+GET  /api/v1/pad/coins       coins launched here {sort: new | mcap}
+GET  /api/v1/pad/coin        one coin: status, market, vault, fees, burns {id}
+GET  /api/v1/pad/vault       the vault on Zcash {id}
+POST /api/v1/pad/trade/build an unsigned buy or sell on a coin's curve
+POST /api/v1/pad/burn/build  an unsigned burn carrying the payout address {id, owner, amount, payoutTo}
+POST /api/v1/pad/burn/submit the burn's signature; the payout follows in the next Zcash blocks
+GET  /api/v1/pad/burn        where a burn and its payout are {signature}
+
 ## Honest limits
 
 - Bonsai makes the spending signature post-quantum. It does not make anything private: Bonsai outputs are transparent.
@@ -53,5 +71,7 @@ GET  /api/v1/openapi.json    machine-readable list
   No arrival through this path has been recorded by this site yet.
 - The Solana route refuses NU8 addresses today, so it pays a transit address and the browser makes the last move.
 - Transparent bundles only. No shielded parts, no multi-signature bodies.
+- The launchpad is custody: the server holds the key of each coin's wallet and vault. The move to Bonsai is not.
+- A vault is a transparent Bonsai output: its balance is public. Burn payouts go to t1 or tu1 addresses, not shielded.
 - Not audited. Several of the specifications it follows are still marked Draft.
 - NU8 Protocol is an independent project. NU8 is the name of Zcash's network upgrade.

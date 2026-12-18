@@ -27,7 +27,12 @@ let page = readFileSync(join(src, "site", "index.html"), "utf8").replaceAll("%%O
 page = page.replace('<script src="tree.js"></script>', "<script>window.NU8_LINKS=" + JSON.stringify({ x: links.x || "", github: links.github || "", ca: links.ca || "" }).replace(/</g, "\\u003c") + '</script>\n<script src="tree.js?' + stamp + '"></script>')
   .replace('<script type="module" src="app.js"></script>', '<script type="module" src="app.js?' + stamp + '"></script>').replace('href="style.css"', 'href="style.css?' + stamp + '"');
 writeFileSync(join(out, "public", "index.html"), page);
-for (const f of ["style.css", "tree.js", "app.js"]) copyFileSync(join(src, "site", f), join(out, "public", f));
+// the launchpad page
+let padPage = readFileSync(join(src, "site", "pad.html"), "utf8").replaceAll("%%ORIGIN%%", site).replaceAll('href="index.html"', 'href="./"');
+padPage = padPage.replace('<script type="module" src="pad.js"></script>', "<script>window.NU8_LINKS=" + JSON.stringify({ x: links.x || "", github: links.github || "", ca: links.ca || "" }).replace(/</g, "\\u003c") + '</script>\n<script type="module" src="pad.js?' + stamp + '"></script>').replace('href="style.css"', 'href="style.css?' + stamp + '"');
+writeFileSync(join(out, "public", "pad.html"), padPage);
+writeFileSync(join(out, "public", "index.html"), page.replaceAll('href="pad.html', 'href="pad'));
+for (const f of ["style.css", "tree.js", "app.js", "pad.js"]) copyFileSync(join(src, "site", f), join(out, "public", f));
 for (const a of readdirSync(join(src, "site", "assets"))) if (statSync(join(src, "site", "assets", a)).isFile()) copyFileSync(join(src, "site", "assets", a), join(out, "public", "assets", a));
 writeFileSync(join(out, "public", "robots.txt"), ["User-agent: *", "Allow: /", ""].join("\n"));
 writeFileSync(join(out, "public", "llms.txt"), readFileSync(join(src, "site", "llms.txt"), "utf8").replaceAll("%%ORIGIN%%", site).replaceAll("%%X%%", links.x || "none yet").replaceAll("%%GITHUB%%", links.github || site + "/source/").replaceAll("%%CA%%", links.ca || "not launched"));
@@ -44,7 +49,10 @@ writeFileSync(join(out, "package.json"), JSON.stringify({ name: "nu8-protocol", 
   overrides: { "rpc-websockets": { uuid: "9.0.1" } } }, null, 2) + "\n");
 writeFileSync(join(out, "vercel.json"), JSON.stringify({
   $schema: "https://openapi.vercel.sh/vercel.json", installCommand: "npm install --omit=dev", buildCommand: "", outputDirectory: "public",
+  cleanUrls: true,
   rewrites: [{ source: "/api/:path*", destination: "/api/index?__path=:path*" }],
+  // the launchpad's engine is woken every two minutes; the route answers only to the scheduler's secret
+  crons: [{ path: "/api/v1/pad/tick", schedule: "*/2 * * * *" }],
   functions: { "api/index.mjs": { maxDuration: 60, includeFiles: "{lib,core,test}/**" } },
   headers: [
     { source: "/(.*)", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] },
@@ -69,6 +77,14 @@ const files = [
   ["lib/chain.mjs", "chain.mjs", "Reading Zcash and relaying signed transactions"],
   ["lib/bridge.mjs", "bridge.mjs", "From Solana to native ZEC"],
   ["lib/serve.mjs", "serve.mjs", "The HTTP side"],
+  ["lib/pad.mjs", "pad.mjs", "The launchpad: launches, fees into ZEC, vaults, burns"],
+  ["lib/pad-solana.mjs", "pad-solana.mjs", "The launchpad on Raydium LaunchLab"],
+  ["lib/pad-vault.mjs", "pad-vault.mjs", "A coin's Bonsai vault: moves in, payouts"],
+  ["lib/pad-keys.mjs", "pad-keys.mjs", "How each coin's wallet and vault derive from one secret"],
+  ["lib/pad-store.mjs", "pad-store.mjs", "Where the launchpad keeps its records"],
+  ["lib/pad-routes.mjs", "pad-routes.mjs", "The launchpad's routes"],
+  ["site/pad.js", "site-pad.js", "The launchpad page's script"],
+  ["test/pad.test.mjs", "pad.test.mjs", "The launchpad's tests"],
   ["api/index.mjs", "api-index.mjs", "The hosted function"],
   ["site/app.js", "site-app.js", "The page's script: verifier, vault, move"],
   ["site/tree.js", "site-tree.js", "The tree of the hero and how it reacts to the pointer"],

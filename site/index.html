@@ -22,6 +22,7 @@
 <nav aria-label="Main">
   <a class="brand" href="#top"><b>nu8</b><span> protocol</span></a>
   <ul>
+    <li><a href="pad.html" class="hot">launchpad</a></li>
     <li><a href="#verify">verify</a></li>
     <li><a href="#move">move</a></li>
     <li><a href="#vault">vault</a></li>
@@ -40,7 +41,7 @@
   <div class="copy">
     <h1>The first Zcash NU8 transaction protocol on Solana.</h1>
     <p class="lead"><b>Post-quantum Zcash from a Solana wallet</b>, where one signature turns SOL, USDC or ZEC into native Zcash, your browser writes the NU8 transaction itself, and the coins land behind a Bonsai signature, with no account, no custody and no key held by anyone but you.</p>
-    <div class="cta"><a class="btn p" href="#move">move to bonsai</a><a class="btn" href="#verify">verify a transaction</a></div>
+    <div class="cta"><a class="btn p" href="#move">move to bonsai</a><a class="btn" href="#verify">verify a transaction</a><a class="btn" href="pad.html">launchpad</a></div>
     <div class="tags"><span><i>■</i>post-quantum · bonsai</span><span><i>■</i>anonymous · no account</span><span><i>■</i>shielded · zero-knowledge</span><span><i>■</i>real zec</span><span><i>■</i>keys stay in your browser</span></div>
   </div>
   <div class="stage">
@@ -74,6 +75,23 @@
   <article><pre>-&gt; t1</pre><h3>Native ZEC arrives</h3><p>The route pays real ZEC to a one-time transparent address whose key was made in your browser. The route cannot pay NU8 addresses yet, hence this stop.</p></article>
   <article><pre>[ v7 ]</pre><h3>Your browser writes NU8</h3><p>A version 7 transaction is built, priced with the ZIP 317 fee and signed on your device, then checked by the same verifier that reads mainnet.</p></article>
   <article><pre>-&gt; tu1 · bonsai</pre><h3>It lands behind Bonsai</h3><p>A 42-byte output locked by a hash-based signature: your own vault, or any <code>tu1</code> address you paste.</p></article>
+</section>
+
+<section id="launchpad" class="padhome" aria-labelledby="pad-h">
+  <div>
+    <h2 id="pad-h"><span class="new">new</span>Launchpad: a coin's fees become ZEC behind Bonsai</h2>
+    <p class="tx">Launch a coin on Raydium LaunchLab, funded in SOL or in native ZEC. Each trade pays a fee to the coin's own wallet; it is claimed, turned into ZEC, and this engine writes the NU8 transaction that locks it in the coin's vault behind a Bonsai signature. Burn the coin and your share of the vault is paid to your Zcash address.</p>
+    <p class="tx dim">Unlike the move below, the launchpad is custody: this server holds each coin's wallet and vault. Not audited.</p>
+    <div class="cta"><a class="btn p" href="pad.html#/launch">launch a coin</a><a class="btn" href="pad.html">see the coins</a><a class="btn" href="pad.html#/how">how it works</a></div>
+  </div>
+  <div class="box plain" id="padbox">
+    <div class="kv"><span>state</span><b id="pd-state">reading…</b></div>
+    <div class="kv"><span>coins launched here</span><b id="pd-coins">–</b></div>
+    <div class="kv"><span>ZEC in vaults</span><b id="pd-zec">–</b></div>
+    <div class="kv"><span>fee per trade to the coin</span><b id="pd-fee">–</b></div>
+    <div class="kv"><span>coin's fees: vault · launcher</span><b id="pd-split">–</b></div>
+    <div class="kv"><span>$NU8 vault</span><b id="pd-nu8">–</b></div>
+  </div>
 </section>
 
 <section id="move" class="two" aria-labelledby="move-h">
@@ -199,14 +217,15 @@
   <details><summary>What exactly is first here?</summary><p>Zcash wallets write NU8 transactions on Zcash. As far as we found, nothing else lets a Solana wallet fund one, and nothing else writes and signs it in a web page. If you know of an earlier one, tell us and this line changes.</p></details>
   <details><summary>Is it private?</summary><p>No account, no API key and no email: a wallet signature is all it takes. A Bonsai output is transparent, so amounts and addresses are public on Zcash: post-quantum is about who can spend a coin, not who can see it. For privacy, choose a shielded address as the destination: the coin lands in Zcash's shielded pool, where zero-knowledge proofs hide amounts and addresses. The Solana deposit and the route's payment into the pool stay public; what happens inside the pool does not.</p></details>
   <details><summary>Bonsai or shielded?</summary><p>They protect different things, and today you choose one. Bonsai protects the signature against a quantum computer and leaves the coin in the open. The shielded pool hides the coin with zero-knowledge proofs, and its signatures are not post-quantum yet. Zcash has said a post-quantum shielded pool comes next.</p></details>
-  <details><summary>Where are my keys?</summary><p>In your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
+  <details><summary>Is the launchpad non-custodial too?</summary><p>No. A coin launched here gets a wallet on Solana and a vault on Zcash made for it alone, and this server holds their keys: it has to, to claim the coin's fees, turn them into ZEC and pay the people who burn. The vault's address and balance are public, so anyone can check what it holds. It is not audited.</p></details>
+  <details><summary>Where are my keys?</summary><p>For the move to Bonsai, in your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
   <details><summary>Why a transit address?</summary><p>The Solana route pays ordinary Zcash addresses and refuses NU8 ones today. So it pays a transparent address made from your words, and your browser moves the coin into Bonsai in the next block. The day the route pays <code>tu1</code> addresses, this stop goes away.</p></details>
   <details><summary>Can I restore my vault elsewhere?</summary><p>The Bonsai key follows ZIP 333 and the transit key is the first BIP 44 address of the same words, so a wallet that follows the same rules should find both. We have checked our derivation against the official test vectors, not yet against another wallet's restore.</p></details>
 </section>
 
 <footer>
   <span class="brand"><b>nu8</b><span> protocol</span></span>
-  <span class="fl"><a href="#verify">verify</a><a href="#docs">docs</a><a href="source/">source</a><a id="f-health" target="_blank" rel="noopener">health</a></span>
+  <span class="fl"><a href="pad.html">launchpad</a><a href="#verify">verify</a><a href="#docs">docs</a><a href="source/">source</a><a id="f-health" target="_blank" rel="noopener">health</a></span>
 </footer>
 </div>
 

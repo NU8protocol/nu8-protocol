@@ -46,6 +46,19 @@ What that gives and what it does not: inside the pool, zero-knowledge proofs hid
 deposit is public, and the route publishes the amount and the destination of its payment. The shielded pool is not
 post-quantum. No arrival through this path has been recorded here yet.
 
+## The launchpad
+
+`lib/pad*.mjs`. A coin is created on Raydium LaunchLab by a wallet made for that coin alone, with the launcher's
+first buy in the same transaction; the launch can be paid in SOL or in native ZEC. Because that wallet is the pool's
+creator, and a pool's creator cannot be changed, the coin's creator fee (1% of each trade, on the curve and in the
+Raydium pool after it) can only be claimed by that wallet. The engine claims it, sends 80% through the route to
+Zcash and writes the NU8 transaction that locks it in the coin's vault, a Bonsai output; 20% goes to the launcher's
+Zcash address. The platform's 0.25% feeds the $NU8 vault. Burning coins (a burn with a memo naming the Zcash address)
+pays `vault x burned / circulating`, in order, one payout per Zcash block.
+
+This part is custody: every coin wallet and every vault derive from one secret held by the server
+(`lib/pad-keys.mjs`). It is not audited. Without that secret the launchpad stays closed and only reads.
+
 ## Checked against
 
 - The reference Bonsai known-answer tests: 33 of 33, and signatures made here are byte for byte the reference's.
