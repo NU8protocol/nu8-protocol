@@ -245,6 +245,29 @@ async function move(ev) {
   } catch (e) { say(out, bad(e.message || "Stopped.")); }
   finally { b.disabled = false; }
 }
+// The same route without a wallet extension: the bridge gives a deposit address, and the deposit is a plain
+// transfer from any Solana wallet. The refund address is the only thing asked.
+async function moveByHand() {
+  const out = $("mout"), b = $("mmanb"), amount = $("mamt").value.trim().replace(",", "."), asset = $("mwith").value, refund = $("mref").value.trim();
+  out.innerHTML = "";
+  if (!V) { say(out, bad("Create a vault below first.") + " It makes the transit address the route pays, and the key that signs the NU8 transaction."); location.hash = "#vault"; return; }
+  const dest = destination(); if (!dest.ok) { say(out, bad(dest.reason)); return; }
+  if (!/^\d*\.?\d+$/.test(amount) || !(Number(amount) > 0)) { say(out, bad("Enter an amount first.")); return; }
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(refund)) { say(out, bad("Give the Solana address the route refunds to.")); return; }
+  b.disabled = true;
+  try {
+    say(out, "Opening the route for " + esc(amount) + " " + esc(asset) + "…");
+    const r = await ask("/v1/route/open", { asset, amount, payer: refund, transit: V.transit, manual: true });
+    store.set("nu8.pending", { deposit: r.depositAddress, dest: dest.address, at: Date.now() });
+    const line = say(out, ok("Route open") + " · send exactly <b>" + esc(r.send.amount) + " " + esc(asset) + "</b> on Solana to ");
+    const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.title = "Copy"; cp.textContent = r.depositAddress;
+    cp.onclick = () => navigator.clipboard.writeText(r.depositAddress).then(() => { cp.textContent = "copied"; setTimeout(() => { cp.textContent = r.depositAddress; }, 1200); });
+    line.appendChild(cp);
+    say(out, "before " + esc(new Date(r.deadline).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + ". At least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> is then paid to your transit address " + esc(short(V.transit, 8)) + ". If the route does not go through, the bridge refunds " + esc(short(refund, 6)) + ".");
+    await follow(r.depositAddress, dest.address, out);
+  } catch (e) { say(out, bad(e.message || "Stopped.")); }
+  finally { b.disabled = false; }
+}
 // Waits for the route, then for the coin, then writes the NU8 transaction.
 async function follow(deposit, dest, out) {
   const line = say(out, "Waiting for the route to pay…"); let st = null;
@@ -254,7 +277,7 @@ async function follow(deposit, dest, out) {
     line.textContent = "Route: " + st.status.toLowerCase().replace(/_/g, " ") + "…";
     if (st.done || st.failed) break;
   }
-  if (!st || !st.done) { line.innerHTML = st && st.failed ? bad("The route did not go through (" + st.status + "). A refund goes back to your Solana wallet.") : bad("The route is taking long. Come back later: the vault below finishes the move when the coin arrives."); if (st && st.failed) store.del("nu8.pending"); return; }
+  if (!st || !st.done) { line.innerHTML = st && st.failed ? bad("The route did not go through (" + st.status + "). The bridge refunds the Solana address the route was opened with.") : bad("The route is taking long. Come back later: the vault below finishes the move when the coin arrives."); if (st && st.failed) store.del("nu8.pending"); return; }
   line.innerHTML = ok("Native ZEC paid on Zcash") + (st.zcashTransactions[0] ? " · " + zx(st.zcashTransactions[0], "mainnet") : "");
   const seen = say(out, "Waiting for a Zcash block to confirm the coin (about 75 seconds)…");
   for (let i = 0; i < 60; i++) {
@@ -324,7 +347,7 @@ async function refresh() {
   if (main && main.length) for (const p of main) check("ok", "Written by this engine · mainnet", esc(p.step) + " · " + zx(p.txid, "mainnet"), API + "/v1/tx?txid=" + p.txid);
   else check("no", "Written by this engine · mainnet", "none recorded yet: the first move made through this page will be listed here", "");
   const route = check(H && H.solanaRoute.open ? "ok" : "bad", "Route from Solana", H && H.solanaRoute.open ? "open · asking for a quote…" : "the route did not answer", API + "/v1/route/quote?asset=SOL&amount=0.05");
-  if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05").then((q) => { route.querySelector("span").innerHTML = "open · 0.05 SOL lands as at least " + zec(q.nu8.landsInBonsaiAtLeastZat) + " ZEC in Bonsai, in about " + Math.round(q.seconds / 60) + " min"; }).catch((e) => { route.className = "c bad"; route.querySelector("span").textContent = e.message; });
+  if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05").then((q) => { route.querySelector("span").innerHTML = "open · quote signed by the bridge at " + new Date(q.bridge.quotedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · 0.05 SOL lands as at least " + zec(q.nu8.landsInBonsaiAtLeastZat) + " ZEC in Bonsai, in about " + Math.round(q.seconds / 60) + " min"; }).catch((e) => { route.className = "c bad"; route.querySelector("span").textContent = e.message; });
   check("no", "Route paying tu1 directly", "not live: the route refuses NU8 addresses today, hence the transit address", "");
   check(H ? "ok" : "bad", "Keys held by the server", H ? esc(H.engine.serverKeys) + " · custody: " + esc(H.engine.custody) : "unknown", API + "/v1/health");
   check("ok", "Source", "the engine as it runs, the tests and the official vectors it passes", "source/");
@@ -336,7 +359,7 @@ function statics() {
   $("f-health").href = API + "/v1/health"; $("l-open").href = API + "/v1/openapi.json";
   $("c-verify").textContent = "curl \"" + API + "/v1/tx?txid=<id>\"\n\n{\n  \"nu8\": true, \"version\": 7,\n  \"bonsai\": { \"inputs\": 5, \"outputs\": 1, \"flow\": \"within Bonsai\" },\n  \"recomputed\": { \"txidMatches\": true, \"authDigestMatches\": true },\n  \"signatures\": { \"allValid\": true, \"inputs\": [\n    { \"kind\": \"bonsai\", \"verdict\": \"valid\", \"signatureBytes\": 7812 }, …\n  ] }\n}\n\n# add &network=testnet for testnet, &raw=1 for the bytes";
   $("c-build").textContent = "import * as nu8 from\n  \"" + location.origin + (local ? location.pathname.replace(/[^/]*$/, "") : "/") + "assets/engine.js\";\n\nconst seed = nu8.seedFromWords(words);\nconst vault = nu8.bonsaiKey(seed);        // tu1… (ZIP 333)\nconst transit = nu8.transitKey(seed);     // t1…\n\nconst api = \"" + API + "\";\nconst { coins, height } = await (await fetch(\n  api + \"/v1/coins?address=\" + transit.address)).json();\nconst plan = nu8.plan({ coins, height, sweep: true,\n  pay: [{ address: vault.address }] });\n// signs, then verifies its own work\nconst tx = nu8.signAll(plan, { transit });\n\nawait fetch(api + \"/v1/broadcast\", { method: \"POST\",\n  headers: { \"content-type\": \"application/json\" },\n  body: JSON.stringify({ hex: tx.hex }) });";
-  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: an unsigned Solana deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."]];
+  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: its deposit address and the unsigned deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."]];
   $("routes").innerHTML = R.map((r) => "<div><i>" + r[0] + "</i><b>" + r[1] + "</b><span>" + r[2] + "</span></div>").join("");
   if (LINKS.x) { $("x").href = LINKS.x; $("x").target = "_blank"; $("x").rel = "noopener"; }
   if (LINKS.github) { $("gh").href = LINKS.github; $("gh").target = "_blank"; $("gh").rel = "noopener"; }
@@ -347,6 +370,8 @@ function statics() {
 $("wallet").onclick = chooseWallet; $("pickx").onclick = () => $("pick").close(); $("wordsx").onclick = () => { $("wordsd").close(); $("wordsout").innerHTML = ""; };
 $("vf").onsubmit = verify; $("demo").onclick = demo;
 $("mamt").oninput = estimate; $("mwith").onchange = estimate; $("mto").onchange = estimate; $("mf").onsubmit = move;
+$("mman").onclick = () => { const box = $("mmanbox"); box.hidden = !box.hidden; $("mman").setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("mref").focus(); };
+$("mmanb").onclick = moveByHand;
 $("vnew").onclick = () => makeVault(E.newWords());
 $("vimp").onclick = () => { const l = $("vwordsl"); if (l.hidden) { l.hidden = false; $("vwordsin").focus(); return; } const w = $("vwordsin").value.trim().toLowerCase().split(/\s+/).join(" "); if (!E.wordsAreValid(w)) { say($("vout"), bad("These are not twenty-four valid words."), true); return; } makeVault(w); };
 $("v-send").onclick = () => { $("v-sendf").hidden = !$("v-sendf").hidden; };

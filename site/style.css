@@ -154,6 +154,9 @@ textarea{background:#0C0C0B;border:1px solid var(--line);color:var(--ink);font:4
 #v-has .kv{padding:10px 0}
 .cp{background:none;border:0;padding:0;font:400 12px var(--mono);color:var(--ink);text-align:right;overflow-wrap:anywhere;border-bottom:1px dashed var(--dim)}
 .cp:hover{color:var(--gold)}
+.lnk{background:none;border:0;padding:12px 0;min-height:44px;font:400 12px var(--mono);color:var(--mut);text-align:left;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--dim)}
+.lnk:hover{color:var(--ink)}
+#mmanbox{display:grid;gap:12px}#mmanbox[hidden]{display:none}
 .nums{margin-top:22px;max-width:520px}
 .out.demo{margin-top:16px}
 .out pre,.log pre{font:400 12px/1.6 var(--mono)}

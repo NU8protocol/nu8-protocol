@@ -61,7 +61,13 @@ await step("route", async () => {
   const q = (await get(api + "/v1/route/quote?asset=SOL&amount=0.05")).json;
   ok("a quote from Solana", q.nu8 && q.nu8.enough && BigInt(q.nu8.landsInBonsaiAtLeastZat) > 100000n, "0.05 SOL lands as " + Number(q.nu8.landsInBonsaiAtLeastZat) / 1e8 + " ZEC");
   ok("an unknown asset is refused", (await get(api + "/v1/route/quote?asset=DOGE&amount=1")).status === 400);
-  ok("opening a route without a wallet is refused", (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05" })).status === 400);
+  ok("a quote is the bridge's own signed answer, with no empty deposit field", q.live === true && q.opened === false && !("depositAddress" in q) && /^ed25519:/.test(q.bridge.signature || ""), q.bridge.quotedAt);
+  ok("opening a route with no address is refused", (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05" })).status === 400);
+  // opens a real route for a transfer by hand: the bridge gives a deposit address, and nothing is sent to it here
+  const o = (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05", payer: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", transit: "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", manual: true })).json;
+  ok("a route opens with a real deposit address", o.opened === true && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(o.depositAddress || "") && o.send.to === o.depositAddress, o.depositAddress);
+  const st = (await get(api + "/v1/route/status?deposit=" + o.depositAddress)).json;
+  ok("the bridge knows that route and waits for the deposit", st.status === "PENDING_DEPOSIT", st.status);
 });
 await step("relay", async () => {
   ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);

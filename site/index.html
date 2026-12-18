@@ -91,6 +91,11 @@
     <label id="mdestl" hidden>bonsai address <input id="mdest" placeholder="tu1…" autocomplete="off" spellcheck="false"></label>
     <div class="est" id="mest">Enter an amount to see what lands.</div>
     <button class="btn p" id="mb">move it</button>
+    <button class="lnk" id="mman" type="button" aria-expanded="false" aria-controls="mmanbox">no wallet in this browser? send the deposit yourself</button>
+    <div id="mmanbox" hidden>
+      <label>refund address on solana <input id="mref" placeholder="where the route refunds if it does not go through" autocomplete="off" spellcheck="false"></label>
+      <button class="btn" id="mmanb" type="button">get a deposit address</button>
+    </div>
     <div class="out" id="mout" aria-live="polite"></div>
   </form>
 </section>

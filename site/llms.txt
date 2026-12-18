@@ -38,7 +38,7 @@ GET  /api/v1/coins           unspent coins of a transparent or Bonsai address
 GET  /api/v1/fee             ZIP 317 fee of a shape
 POST /api/v1/broadcast       relay a signed version 7 transaction {"hex"}; refused unless every signature verifies
 GET  /api/v1/route/quote     Solana to ZEC quote
-POST /api/v1/route/open      opens the route, returns an unsigned Solana deposit {"asset","amount","payer","transit"}
+POST /api/v1/route/open      opens the route, returns its deposit address and an unsigned Solana deposit {"asset","amount","payer","transit"}; with "manual": true, the address alone, for a transfer from any wallet
 GET  /api/v1/route/status    where a route is {deposit}
 GET  /api/v1/proof           transactions written by this engine
 GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
