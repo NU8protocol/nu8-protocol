@@ -53,7 +53,8 @@ launchpad is open.
 
 GET  /api/v1/pad             open or not, fees, rules
 GET  /api/v1/pad/quote       price a first buy and the deposit a launch needs {percent | sol}
-POST /api/v1/pad/coins       create a coin {name, symbol, image, devBuyPercent | devBuySol, devSolAddress, devZecAddress, payWith}
+POST /api/v1/pad/coins       create a coin {name, symbol, image, devBuyPercent | devBuySol, devSolAddress, devZecAddress, payWith: wallet | sol | zec, payer}
+POST /api/v1/pad/launch/build a fresh launch transaction for payWith "wallet": the payer signs once, no deposit {id, payer}
 GET  /api/v1/pad/coins       coins launched here {sort: new | mcap}
 GET  /api/v1/pad/coin        one coin: status, market, vault, fees, burns {id}
 GET  /api/v1/pad/vault       the vault on Zcash {id}

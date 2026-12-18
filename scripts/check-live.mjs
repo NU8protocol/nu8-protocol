@@ -93,6 +93,7 @@ await step("launchpad", async () => {
   const q = (await get(api + "/v1/pad/quote?percent=1")).json;
   ok("a first buy is priced on mainnet", Number(q.requiredSol) > 0.03 && q.coins > 9_000_000, q.requiredSol + " SOL for 1%");
   ok("a launch with no image is refused", (await post(api + "/v1/pad/coins", { name: "Check", symbol: "CHK", devSolAddress: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" })).status === 400);
+  ok("a launch from a wallet with no address is refused", (await post(api + "/v1/pad/launch/build", { id: "zzzzzzzzzzzz" })).status === 404);
   const tok = (await get(api + "/v1/pad/coin?id=nu8")).json;
   ok("the $NU8 vault is a Bonsai address read on Zcash", tok.vault && /^tu1/.test(tok.vault.address) && tok.vault.heldZat !== undefined, tok.vault && tok.vault.address.slice(0, 14));
 });

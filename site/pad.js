@@ -49,7 +49,7 @@ async function connect(w) {
 function paintWallet() {
   const b = $("wallet"); b.textContent = W ? short(W.address, 4) : "connect wallet"; b.classList.toggle("on", !!W); b.title = W ? "Disconnect " + W.address : "";
   if (W && !$("lsol").value) $("lsol").value = W.address;
-  $("lpaywallet").textContent = W ? "pay with my wallet" : "connect a wallet to pay";
+  if (!(created && created.payWith === "wallet")) $("lpaywallet").textContent = W ? "pay with my wallet" : "connect a wallet to pay";
 }
 async function chooseWallet() {
   if (W) { try { const d = W.wallet.features["standard:disconnect"]; if (d) await d.disconnect(); } catch { /* ignore */ } W = null; mem.del("nu8.wallet"); paintWallet(); return false; }
@@ -137,22 +137,30 @@ async function quoteBuy() {
   try {
     const q = await ask("/v1/pad/quote?" + ($("lbuyin").value === "percent" ? "percent=" : "sol=") + encodeURIComponent(v));
     if (turn !== quoteTurn) return null;
-    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + q.requiredSol + " SOL</b>";
+    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · " + ($("lpay").value === "wallet" ? "plus about 0.022 SOL of accounts and network fees, all in one signature" : "launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + q.requiredSol + " SOL</b>");
     $("k-cost").textContent = num(q.launchCostSol, 4) + " SOL";
     return q;
   } catch (e) { if (turn === quoteTurn) box.innerHTML = bad(e.message); return null; }
 }
 let quoteWait; const quoteSoon = () => { clearTimeout(quoteWait); quoteWait = setTimeout(quoteBuy, 350); };
 $("lbuy").oninput = quoteSoon; $("lbuyin").onchange = quoteBuy;
-$("lpay").onchange = () => { $("lrefl").hidden = $("lpay").value !== "zec"; };
+function payChoice() {
+  const v = $("lpay").value;
+  $("lrefl").hidden = v !== "zec";
+  $("l2go").textContent = v === "wallet" ? "launch from my wallet" : "create and get the deposit address";
+  $("lpayhelp").textContent = v === "wallet" ? "Your wallet signs one transaction that creates the coin and makes your first buy, if you chose one. Without a first buy it costs about 0.022 SOL in accounts and network fees." : v === "sol" ? "You get the address of the coin's own wallet. Send the amount from anywhere, and the coin goes live when it lands." : "You get a Zcash address. The ZEC is swapped and arrives as SOL in the coin's wallet in a few minutes.";
+}
+$("lpay").onchange = () => { payChoice(); quoteBuy(); }; payChoice();
 $("l2go").onclick = async () => {
-  const b = $("l2go"), err = $("l2err"), buy = $("lbuy").value.trim().replace(",", ".");
+  const b = $("l2go"), err = $("l2err"), buy = $("lbuy").value.trim().replace(",", "."), direct = $("lpay").value === "wallet";
+  if (direct && !W && !(await chooseWallet())) { err.innerHTML = bad("Connect a Solana wallet to launch from it, or choose a deposit."); return; }
+  if (direct && !$("lsol").value.trim()) $("lsol").value = W.address;
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test($("lsol").value.trim())) { err.innerHTML = bad("Give the Solana address that receives your first buy."); return; }
   if ($("lpay").value === "zec" && !/^t1/.test(($("lref").value || $("lzec").value).trim())) { err.innerHTML = bad("To pay in ZEC, give a transparent t1 refund address."); return; }
   b.disabled = true; err.textContent = "Creating the coin's wallet, mint and vault…";
   try {
     created = await ask("/v1/pad/coins", { name: $("lname").value.trim(), symbol: $("lsym").value.trim(), description: $("labout").value, website: $("lsite").value.trim(), twitter: $("lx").value.trim(), image: picture,
-      [$("lbuyin").value === "percent" ? "devBuyPercent" : "devBuySol"]: buy, devSolAddress: $("lsol").value.trim(), devZecAddress: $("lzec").value.trim(), payWith: $("lpay").value, refundZecAddress: $("lref").value.trim() });
+      [$("lbuyin").value === "percent" ? "devBuyPercent" : "devBuySol"]: buy, devSolAddress: $("lsol").value.trim(), devZecAddress: $("lzec").value.trim(), payWith: $("lpay").value, payer: direct ? W.address : undefined, refundZecAddress: $("lref").value.trim() });
     err.textContent = ""; step(3); showFund();
   } catch (e) { err.innerHTML = bad(e.message); }
   b.disabled = false;
@@ -160,6 +168,19 @@ $("l2go").onclick = async () => {
 function showFund() {
   const c = created, box = $("lfund");
   box.innerHTML = "";
+  if (c.payWith === "wallet") {
+    say(box, "One signature from your wallet creates <b>" + esc($("lname").value.trim()) + "</b> on Raydium LaunchLab" + (Number(c.firstBuy.sol) > 0 ? " and makes your first buy of <b>" + num(c.firstBuy.sol, 4) + " SOL</b>." : ". No first buy, no deposit."));
+    say(box, c.launch.ok ? "Cost on Solana, checked on mainnet with your balance: <b>" + num(c.launch.costSol, 4) + " SOL</b> in all." : bad(c.launch.why || "Solana would refuse this launch.") + " A launch without a first buy needs about 0.022 SOL in the wallet.");
+    say(box, '<span class="o">mint</span> ' + copyable(c.mint, short(c.mint, 8)) + ' <span class="o">· vault</span> ' + copyable(c.vault, short(c.vault, 10)));
+    if (!c.sendsForReal) say(box, '<span class="bad">Local server: nothing is sent and no coin will go live.</span>');
+    $("lopen").hidden = false; $("lopen").href = "#/c/" + c.coinId;
+    $("lpaywallet").hidden = false; $("lpaywallet").textContent = "sign and launch";
+    mem.set("nu8.pad.last", { id: c.coinId, at: Date.now() });
+    say($("lfollow"), c.launch.ok && c.sendsForReal ? "Your wallet opens to sign." : "", true);
+    if (c.launch.ok && c.sendsForReal) launchFromWallet(c.launch.transaction);
+    return;
+  }
+  $("lpaywallet").textContent = W ? "pay with my wallet" : "connect a wallet to pay";
   say(box, "Send exactly <b>" + esc(c.amount) + " " + esc(c.asset) + "</b> to");
   say(box, copyable(c.depositAddress) + (c.asset === "ZEC" ? ' <span class="o">· native ZEC, from any Zcash wallet</span>' : ' <span class="o">· the coin\'s own wallet on Solana</span>'));
   say(box, '<span class="o">mint</span> ' + copyable(c.mint, short(c.mint, 8)) + ' <span class="o">· vault</span> ' + copyable(c.vault, short(c.vault, 10)));
@@ -169,7 +190,20 @@ function showFund() {
   mem.set("nu8.pad.last", { id: c.coinId, at: Date.now() });
   followLaunch(c.coinId);
 }
+// The launch signed by the launcher's own wallet. A transaction lives about a minute, so a fresh one is asked for on each try.
+async function launchFromWallet(ready) {
+  const out = $("lfollow"), c = created;
+  if (!W && !(await chooseWallet())) return;
+  try {
+    const tx = ready || (await ask("/v1/pad/launch/build", { id: c.coinId, payer: W.address })).transaction;
+    say(out, "Your wallet now signs the launch.", true);
+    const sig = await sendOnSolana(tx);
+    ask("/v1/pad/launch/sent", { id: c.coinId, signature: sig }).catch(() => {});
+    followLaunch(c.coinId, sig);
+  } catch (e) { say(out, bad(e.message || "The wallet did not sign.") + " Press sign and launch to try again.", true); }
+}
 $("lpaywallet").onclick = async () => {
+  if (created && created.payWith === "wallet") return launchFromWallet(null);
   const out = $("lfollow");
   if (!W && !(await chooseWallet())) return;
   try {
@@ -179,12 +213,13 @@ $("lpaywallet").onclick = async () => {
     say(out, ok("Sent") + " · " + sx(sig));
   } catch (e) { say(out, bad(e.message), true); }
 };
-async function followLaunch(id) {
-  const out = $("lfollow"), line = say(out, "Waiting for the deposit…", true);
+async function followLaunch(id, sent) {
+  const out = $("lfollow"), line = say(out, sent ? ok("Sent") + " · " + sx(sent) + " · confirming on Solana…" : "Waiting for the deposit…", true);
   for (let k = 0; k < 400 && created && created.coinId === id && VIEW === "launch"; k++) {
     const c = await ask("/v1/pad/coin?id=" + id).catch(() => null);
     if (c) {
-      if (c.status === "live" || c.status === "pool") { line.innerHTML = ok("Live on Raydium LaunchLab") + " · " + sx(c.launch.signature) + ' · <a href="#/c/' + id + '">open the coin</a>'; return; }
+      if (c.status === "live" || c.status === "pool") { line.innerHTML = ok("Live on Raydium LaunchLab") + (c.launch.signature || sent ? " · " + sx(c.launch.signature || sent) : "") + ' · <a href="#/c/' + id + '">open the coin</a>'; return; }
+      if (sent) { await wait(4000); if (k % 3 === 2) ask("/v1/pad/launch/sent", { id, signature: sent }).catch(() => {}); continue; }
       line.innerHTML = c.status === "launching" ? "Deposit seen. Launch sent to Solana, confirming… " + (c.launch.signature ? sx(c.launch.signature) : "") : c.status === "failed" || c.status === "expired" ? bad("This launch " + c.status + ". " + (c.note ? c.note.text : "")) : "Waiting for the deposit… " + (c.note ? '<span class="o">' + esc(c.note.text) + "</span>" : "");
       if (c.status === "failed" || c.status === "expired") return;
     }
@@ -202,7 +237,7 @@ function coinBoxes(c) {
   const m = c.market, v = c.vault;
   $("cmarket").innerHTML = '<div class="lab">market</div>' + (m
     ? '<div class="big">' + usd(m.marketCapUsd) + '<small>market cap</small></div><div class="kv"><span>price</span><b>' + (m.priceUsd == null ? "–" : "$" + m.priceUsd.toPrecision(4)) + '</b></div><div class="kv"><span>trading</span><b>' + esc(m.where) + (m.platform ? " · " + esc(m.platform) : "") + '</b></div><div class="kv"><span>curve</span><b>' + num(m.raisedSol, 2) + " / 85 SOL</b></div>" + '<i class="bar"><i style="width:' + Math.round(m.progress * 100) + '%"></i></i><div class="kv"><span>fee per trade</span><b>' + (m.feeRates ? pct(m.feeRates.total) + " · " + pct(m.feeRates.creator) + " to the coin" : "–") + '</b></div><div class="kv"><span>fees waiting on Solana</span><b>' + num(m.feesWaitingSol, 4) + " SOL</b></div>" + (m.tradeOn ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(m.tradeOn) + '">trade on raydium</a>' : "")
-    : '<p class="tx dim">' + (c.status === "awaiting_funds" ? "Not on Solana yet: this coin waits for its deposit." : "Solana did not answer.") + "</p>" + (c.launch && c.launch.pay ? '<div class="kv"><span>send</span><b>' + esc(c.launch.pay.amount) + " " + esc(c.launch.pay.asset) + '</b></div><div class="kv"><span>to</span><b>' + copyable(c.launch.pay.address, short(c.launch.pay.address, 8)) + "</b></div>" : ""));
+    : '<p class="tx dim">' + (c.status === "awaiting_funds" ? (c.launch && c.launch.pay && c.launch.pay.with === "wallet" ? "Not on Solana yet: this coin waits for its launcher's signature." : "Not on Solana yet: this coin waits for its deposit.") : "Solana did not answer.") + "</p>" + (c.launch && c.launch.pay && c.launch.pay.address ? '<div class="kv"><span>send</span><b>' + esc(c.launch.pay.amount) + " " + esc(c.launch.pay.asset) + '</b></div><div class="kv"><span>to</span><b>' + copyable(c.launch.pay.address, short(c.launch.pay.address, 8)) + "</b></div>" : ""));
   $("cvault").innerHTML = '<div class="lab">vault · zcash mainnet</div>' + (v
     ? '<div class="big gold">' + (v.heldZat == null ? "–" : zec(v.heldZat, 6)) + " <s>ZEC</s><small>" + (v.heldUsd == null ? "" : usd(v.heldUsd) + " · ") + 'held behind bonsai</small></div><div class="kv"><span>per 1M coins</span><b>' + (v.zecPerMillionCoins == null ? "–" : v.zecPerMillionCoins.toFixed(6) + " ZEC") + '</b></div><div class="kv"><span>arriving</span><b>' + (v.arrivingZat == null ? "–" : zec(v.arrivingZat, 6) + " ZEC") + '</b></div><div class="kv"><span>owed to burns</span><b>' + zec(v.owedToBurnsZat, 6) + ' ZEC</b></div><div class="kv"><span>paid out so far</span><b>' + zec(v.paidOutZat, 6) + ' ZEC</b></div><div class="kv"><span>vault address</span><b>' + copyable(v.address, short(v.address, 9)) + '</b></div><a class="btn" target="_blank" rel="noopener" href="' + esc(v.check) + '">read the vault on zcash</a>'
     : '<p class="tx dim">The vault could not be read.</p>');
