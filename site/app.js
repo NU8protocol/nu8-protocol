@@ -430,12 +430,11 @@ function statics() {
 ask("/v1/pad").then((p) => {
   const label = { open: "open · mainnet", local: "local server · simulation only", setup: "not open yet", closed: "not open yet" }[p.mode] || p.mode;
   $("pd-state").innerHTML = p.mode === "open" ? ok(label) : esc(label);
-  $("pd-coins").textContent = num(p.coins.launched);
   const pc = (r) => +(r * 100).toFixed(2) + "%";
   $("pd-fee").textContent = pc(p.platform.creatorFee); $("pd-split").textContent = pc(p.rules.fees.toVault) + " · " + pc(p.rules.fees.toLauncher);
   check(p.mode === "open" ? "ok" : "no", "Launchpad", p.mode === "open" ? "open · " + num(p.coins.launched) + " coins · platform " + esc(short(p.platform.id, 5)) + " · custody, not audited" : esc(label) + (p.why ? " · " + esc(p.why) : ""), API + "/v1/pad");
 }).catch(() => { $("pd-state").textContent = "not reachable"; });
-ask("/v1/pad/stats").then((s) => { $("pd-zec").textContent = zec(s.zecInVaultsZat) + " ZEC"; $("pd-nu8").textContent = s.tokenVaultZat == null ? "–" : zec(s.tokenVaultZat) + " ZEC"; }).catch(() => {});
+ask("/v1/pad/stats").then((s) => { $("pd-coins").textContent = num(s.vaults); $("pd-zec").textContent = zec(s.zecInVaultsZat) + " ZEC"; $("pd-nu8").textContent = s.tokenVaultZat == null ? "–" : zec(s.tokenVaultZat) + " ZEC"; }).catch(() => {});
 $("wallet").onclick = chooseWallet; $("pickx").onclick = () => $("pick").close(); $("wordsx").onclick = () => { $("wordsd").close(); $("wordsout").innerHTML = ""; };
 $("vf").onsubmit = verify; $("demo").onclick = demo;
 $("mamt").oninput = estimate; $("mwith").onchange = estimate; $("mto").onchange = estimate; $("mf").onsubmit = move;

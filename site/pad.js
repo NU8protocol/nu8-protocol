@@ -82,12 +82,11 @@ async function loadPad() {
   $("s-fee").textContent = pct(PAD.platform.creatorFee);
   $("k-fee").textContent = pct(total); $("k-coin").textContent = pct(PAD.platform.creatorFee); $("k-split").textContent = pct(PAD.rules.fees.toVault) + " · " + pct(PAD.rules.fees.toLauncher);
   $("h-total").textContent = pct(total); $("h-creator").textContent = pct(PAD.platform.creatorFee); $("h-plat").textContent = pct(PAD.platform.platformFee); $("h-vault").textContent = pct(PAD.rules.fees.toVault); $("h-you").textContent = pct(PAD.rules.fees.toLauncher);
-  $("s-coins").textContent = num(PAD.coins.launched);
 }
 
 // ---- coins ----
 async function showHome() {
-  ask("/v1/pad/stats").then((s) => { $("s-zec").innerHTML = zec(s.zecInVaultsZat, 4) + " <s>ZEC</s>"; }).catch(() => {});
+  ask("/v1/pad/stats").then((s) => { $("s-zec").innerHTML = zec(s.zecInVaultsZat, 4) + " <s>ZEC</s>"; $("s-coins").textContent = num(s.vaults); }).catch(() => {});
   ask("/v1/network").then((n) => { $("s-block").textContent = num(n.height); }).catch(() => {});
   const list = await ask("/v1/pad/coins?sort=" + sortBy).catch(() => ({ coins: [] }));
   const box = $("cards"); box.innerHTML = "";
