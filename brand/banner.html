@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>banner</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{width:1200px;height:630px;overflow:hidden;background:#060606;color:#EDE8DC;font-family:"Hanken Grotesk",sans-serif}
+.w{position:relative;width:1200px;height:630px;padding:64px 0 0 72px}
+.b{font:500 22px "Martian Mono",monospace}.b b{color:#F4B728;font-weight:500}
+.k{font:400 15px "Martian Mono",monospace;color:#F4B728;margin:86px 0 22px}
+h1{font:500 50px/1.12 "Hanken Grotesk",sans-serif;letter-spacing:-.02em;max-width:470px}
+p{font:400 15px "Martian Mono",monospace;color:#A8A397;margin-top:30px}
+canvas{position:absolute;right:-56px;top:5px;width:740px;height:620px}
+body.x,body.x .w{height:400px}body.x .w{padding-top:44px}body.x .k{margin-top:40px}body.x canvas{top:-110px;right:-20px;transform:scale(.7)}body.x h1{font-size:44px}
+body.plain .b,body.plain .k,body.plain h1,body.plain p{display:none}body.plain canvas{right:230px}
+body.clean h1,body.clean p{display:none}
+body.clean .w{padding:0}
+body.clean .t{position:absolute;left:var(--tx,318px);top:50%;transform:translateY(-50%)}
+body.clean .b{font-size:34px;white-space:nowrap}
+body.clean .k{margin:20px 0 0;font-size:16px;white-space:nowrap}
+body.clean canvas{right:-80px}
+body.guide::after{content:"";position:absolute;left:1.6%;top:50%;width:22.4%;aspect-ratio:1;border-radius:50%;border:2px dashed #f33}
+#tr{display:none;position:absolute;right:20px;top:5px;height:620px}
+body.tree canvas{display:none}body.tree #tr{display:block}
+body.tree.x #tr{height:390px;top:5px;right:60px}
+</style></head><body>
+<div class="w"><div class="t"><div class="b"><b>nu8</b> protocol</div><div class="k">nu8 · bonsai · solana</div></div>
+<h1>The first Zcash NU8 transaction protocol on Solana.</h1><p>post-quantum · bonsai · real zec</p>
+<canvas id="coin" width="740" height="620"></canvas><img id="tr" src="../site/assets/tree.png" alt=""></div>
+<script>const q=location.search;if(q.includes("x"))document.body.classList.add("x");if(q.includes("tree"))document.body.classList.add("tree");if(q.includes("plain"))document.body.classList.add("plain");if(q.includes("clean"))document.body.classList.add("clean");if(q.includes("guide"))document.body.classList.add("guide");const tx=new URLSearchParams(q).get("tx");if(tx)document.body.style.setProperty("--tx",tx+"px")</script>
+<script src="coin.js"></script></body></html>

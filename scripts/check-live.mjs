@@ -1,0 +1,74 @@
+// Checks the live site and API:  node scripts/check-live.mjs https://…      Reads only; sends nothing that can be mined.
+import { decode, txid } from "../core/v7.mjs";
+import { checkSignatures } from "../core/check.mjs";
+import { unhex } from "../core/bytes.mjs";
+
+const site = (process.argv[2] || "").replace(/\/+$/, "");
+if (!/^https?:\/\//.test(site)) { console.error("usage: node scripts/check-live.mjs https://the-site"); process.exit(1); }
+const api = site + "/api", SAMPLE = "0e98e9025f72ea3e5503837a4b811ddcb5baa0f7a17b44a642739895300791a8";
+let pass = 0, fail = 0;
+const ok = (name, good, note = "") => { console.log((good ? "  ok   " : "  FAIL ") + name + (note ? "  · " + note : "")); good ? pass++ : fail++; };
+const get = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(60_000) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* not json */ } return { status: r.status, text: t, json: j }; };
+const post = async (u, body) => { const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) }); return { status: r.status, json: await r.json().catch(() => null) }; };
+const step = async (name, fn) => { try { await fn(); } catch (e) { ok(name, false, e.message); } };
+
+await step("page", async () => {
+  const p = await get(site + "/");
+  ok("the page answers", p.status === 200 && p.text.includes("The first Zcash NU8 transaction protocol on Solana."));
+  ok("the page names no leftover placeholder", !p.text.includes("%%"));
+  for (const f of ["app.js", "tree.js", "style.css", "assets/engine.js", "assets/tree.png", "assets/icon.png", "assets/banner.png", "llms.txt", "source/", "source/v7.mjs", "source/bonsai.mjs"]) { const r = await get(site + "/" + f); ok("/" + f, r.status === 200 && r.text.length > 200); }
+});
+let health = null;
+await step("health", async () => {
+  const h = (await get(api + "/v1/health")).json; health = h;
+  ok("/v1/health says NU8 is active on mainnet", h && h.ok && h.zcash.nu8Active, h && "height " + h.zcash.height);
+  ok("no server key, no custody", h.engine.serverKeys === "none" && h.engine.custody === "none");
+  ok("public addresses are the site's own", h.links.site === site && h.links.api === api, h.links.api);
+  ok("the Solana route answers", h.solanaRoute.open === true);
+});
+await step("network", async () => {
+  const n = (await get(api + "/v1/network")).json;
+  ok("/v1/network", n.height > 3_685_000 && n.nu8.active && BigInt(n.bonsai.intoBonsaiZat) > 0n, (Number(n.bonsai.intoBonsaiZat) / 1e8).toFixed(2) + " ZEC moved into Bonsai");
+  const t = (await get(api + "/v1/network?network=testnet")).json;
+  ok("/v1/network on testnet", t.network === "testnet" && t.nu8.active);
+});
+let sample = null;
+await step("verify", async () => {
+  const t = (await get(api + "/v1/tx?txid=" + SAMPLE + "&raw=1")).json; sample = t;
+  ok("a mainnet transaction with five Bonsai signatures verifies", t.nu8 && t.recomputed.txidMatches && t.recomputed.authDigestMatches && t.signatures.allValid && t.signatures.inputs.length === 5 && t.balance.matches);
+  const tx = decode(t.raw), spent = { legacy: [], pq: t.spent.pq.map((c) => ({ value: BigInt(c.value), format: c.format, scheme: c.scheme, commitment: unhex(c.commitment) })) };
+  ok("the same check, run here from the returned bytes", txid(tx) === SAMPLE && checkSignatures(tx, spent).allValid);
+  const old = (await get(api + "/v1/tx?txid=a426c29e147da152c44aa05d339d35bdbb3be468dcc7966f3dafb0ac6f85806b")).json;
+  ok("an older transaction is reported as not NU8", old.nu8 === false && old.version === 6);
+  ok("a bad id is refused", (await get(api + "/v1/tx?txid=xyz")).status === 400);
+});
+await step("proof", async () => {
+  const p = (await get(api + "/v1/proof")).json;
+  ok("/v1/proof lists testnet transactions", p.testnet && p.testnet.steps.length >= 2);
+  for (const s of p.testnet.steps) { const t = (await get(api + "/v1/tx?txid=" + s.txid + "&network=testnet")).json; ok("written by this engine: " + s.step, t.nu8 && t.recomputed.txidMatches && t.signatures.allValid && t.height > 0, "block " + t.height); }
+});
+await step("addresses", async () => {
+  const a = (await get(api + "/v1/address?address=tu18nrpg939z2raypgs7lgu4larvlqyj6lrpk479aq6uzyajrhqa804ylwuqt8ral7q5w8els0yz2m295meysdsejvv")).json;
+  ok("a Bonsai address is read", a.ok && a.postQuantum && a.bonsai.commitment.startsWith("8dea75fd") && a.solanaBridgeCanPay === false);
+  ok("a bad address is refused", (await get(api + "/v1/address?address=tu1nope")).status === 400);
+  const c = (await get(api + "/v1/coins?address=t1M8C57wC5hKGxz8SSgWbJaai2Nk97Fu3nK")).json;
+  ok("/v1/coins", Array.isArray(c.coins) && c.height > 0);
+  ok("/v1/fee", (await get(api + "/v1/fee?legacyInputs=1&bonsaiOutputs=1")).json.feeZat === "2000");
+  ok("/v1/spec", (await get(api + "/v1/spec")).json.bonsai.signatureBytes === 7812);
+  ok("/v1/openapi.json", !!(await get(api + "/v1/openapi.json")).json.paths["/v1/broadcast"]);
+});
+await step("route", async () => {
+  const q = (await get(api + "/v1/route/quote?asset=SOL&amount=0.05")).json;
+  ok("a quote from Solana", q.nu8 && q.nu8.enough && BigInt(q.nu8.landsInBonsaiAtLeastZat) > 100000n, "0.05 SOL lands as " + Number(q.nu8.landsInBonsaiAtLeastZat) / 1e8 + " ZEC");
+  ok("an unknown asset is refused", (await get(api + "/v1/route/quote?asset=DOGE&amount=1")).status === 400);
+  ok("opening a route without a wallet is refused", (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05" })).status === 400);
+});
+await step("relay", async () => {
+  ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);
+  // a real transaction with one bit of a signature flipped must never be relayed
+  const raw = unhex(sample.raw); raw[raw.length - 300] ^= 1;
+  const r = await post(api + "/v1/broadcast", { hex: Buffer.from(raw).toString("hex") });
+  ok("the relay refuses a transaction whose signature does not verify", r.status === 409 && r.json.error === "does-not-verify");
+});
+console.log("\n" + pass + " passed, " + fail + " failed");
+process.exit(fail ? 1 : 0);

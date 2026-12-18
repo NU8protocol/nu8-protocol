@@ -1,0 +1,53 @@
+# NU8 Protocol
+
+The first Zcash NU8 transaction protocol on Solana.
+
+NU8 Protocol writes, signs and verifies Zcash NU8 transactions (version 7) with Bonsai post-quantum outputs
+(ZIP 248, ZIP 273, ZIP 274, ZIP 333). A Solana wallet pays in SOL, USDC or ZEC; the NEAR Intents route pays native ZEC to
+a transparent address whose key lives in the payer's browser; the browser then writes the NU8 transaction that moves the
+coin behind a Bonsai signature (a tu1 address). The server holds no key and no funds: it reads Zcash and Solana, verifies
+transactions and relays signed ones.
+
+Site: %%ORIGIN%%
+API: %%ORIGIN%%/api
+State, read live (start here): %%ORIGIN%%/api/v1/health
+Source: %%GITHUB%%
+X: %%X%%
+$NU8 contract address: %%CA%%
+
+## What can be checked without a wallet
+
+- GET %%ORIGIN%%/api/v1/tx?txid=<id>  decodes any Zcash transaction, recomputes its id and auth digest from the bytes,
+  and verifies each transparent signature, ECDSA or Bonsai. Add &network=testnet for testnet, &raw=1 for the bytes
+  and the spent coins (enough to run the same check yourself).
+  Example with five Bonsai signatures: 0e98e9025f72ea3e5503837a4b811ddcb5baa0f7a17b44a642739895300791a8
+- GET %%ORIGIN%%/api/v1/proof  lists transactions this engine wrote and signed that a Zcash network accepted.
+- GET %%ORIGIN%%/api/v1/address?address=<tu1…|zu1…|u1…|t1…>  reads any Zcash address, NU8 forms included.
+- GET %%ORIGIN%%/api/v1/route/quote?asset=SOL&amount=0.05  what a Solana payment lands as in Bonsai.
+- The page itself: a "sign with bonsai in this browser" button writes and signs a version 7 transaction on the visitor's
+  device (a sample coin, never sent), and the verifier re-checks every transaction in the browser.
+
+## Routes
+
+GET  /api/v1/health          what runs and what does not
+GET  /api/v1/network         chain tip, NU8 status, ZEC moved into Bonsai (add network=testnet)
+GET  /api/v1/tx              decode, recompute, verify
+POST /api/v1/tx/decode       the same from raw bytes {"hex"}
+GET  /api/v1/address         read an address
+GET  /api/v1/coins           unspent coins of a transparent or Bonsai address
+GET  /api/v1/fee             ZIP 317 fee of a shape
+POST /api/v1/broadcast       relay a signed version 7 transaction {"hex"}; refused unless every signature verifies
+GET  /api/v1/route/quote     Solana to ZEC quote
+POST /api/v1/route/open      opens the route, returns an unsigned Solana deposit {"asset","amount","payer","transit"}
+GET  /api/v1/route/status    where a route is {deposit}
+GET  /api/v1/proof           transactions written by this engine
+GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
+GET  /api/v1/openapi.json    machine-readable list
+
+## Honest limits
+
+- Bonsai makes the spending signature post-quantum. It does not make anything private: Bonsai outputs are transparent.
+- The Solana route refuses NU8 addresses today, so it pays a transit address and the browser makes the last move.
+- Transparent bundles only. No shielded parts, no multi-signature bodies.
+- Not audited. Several of the specifications it follows are still marked Draft.
+- NU8 Protocol is an independent project. NU8 is the name of Zcash's network upgrade.

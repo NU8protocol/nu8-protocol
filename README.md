@@ -1,0 +1,61 @@
+# NU8 Protocol
+
+The first Zcash NU8 transaction protocol on Solana.
+
+An engine that reads, verifies, writes and signs Zcash NU8 transactions (version 7), including the post-quantum
+Bonsai outputs NU8 introduced, and a route that funds them from a Solana wallet.
+
+## What is in here
+
+| Path | What it is |
+|---|---|
+| `core/v7.mjs` | The version 7 format: decode, encode, transaction id, auth digest, signature digests (ZIP 248) |
+| `core/bonsai.mjs` | The Bonsai signature, ZPQ-B2SB-160: key generation, signing, verification (ZIP 274) |
+| `core/script.mjs` | Bonsai bodies, commitments and input scripts (ZIP 273), pay-to-public-key-hash |
+| `core/address.mjs` | t1, t3, u1, and the revision 2 forms zu1 and tu1 with the Bonsai receiver (ZIP 316) |
+| `core/keys.mjs` | Bonsai keys from a wallet seed (ZIP 333), the transit key (BIP 44), the twenty-four words (BIP 39) |
+| `core/build.mjs` | Plans a transaction, computes the fee (ZIP 317), signs each input, verifies its own work |
+| `core/check.mjs` | Verifies every transparent signature of a transaction, ECDSA or Bonsai |
+| `core/browser.mjs` | The same engine, bundled for a web page by `scripts/bundle.mjs` |
+| `lib/chain.mjs` | Reads Zcash (two public sources) and relays signed transactions |
+| `lib/bridge.mjs` | From Solana to native ZEC through NEAR Intents |
+| `lib/app.mjs` | The API |
+| `site/` | The page: verifier, vault, move, docs |
+| `test/` | Official vectors, transactions saved from mainnet, the builder |
+
+`core/` has no network access and no state. It runs unchanged in Node and in a browser.
+
+## How a move works
+
+1. A Solana wallet signs one deposit of SOL, USDC or ZEC into the NEAR Intents route.
+2. The route pays native ZEC to a transparent address derived from the user's twenty-four words, in the user's browser.
+3. The browser writes a version 7 transaction that spends that coin into a Bonsai output, signs it, and checks it with
+   the same verifier that reads mainnet.
+4. The API relays it, after verifying every signature again.
+
+The server holds no key and no funds. The stop on a transparent address exists because the route does not pay NU8
+addresses yet.
+
+## Checked against
+
+- The reference Bonsai known-answer tests: 33 of 33, and signatures made here are byte for byte the reference's.
+- The official ZIP 333, ZIP 248 and unified-address revision 2 test vectors.
+- Real mainnet transactions, including one with five Bonsai signatures.
+- Zcash testnet: two transactions written by this engine were mined, one into a Bonsai output and one spending it
+  (`test/fixtures/testnet-proof.json`).
+
+```
+npm install
+npm test
+node lib/serve.mjs          # the API on http://localhost:8807
+node scripts/bundle.mjs     # site/assets/engine.js
+```
+
+## What it does not do
+
+- Nothing here makes a payment private: Bonsai outputs are transparent. Post-quantum is about who can spend a coin.
+- Transparent bundles only. Shielded parts of a transaction are read past, not hashed.
+- Single-key Bonsai bodies only.
+- No audit. Several of the specifications are still marked Draft.
+
+NU8 Protocol is an independent project. NU8 is the name of Zcash's network upgrade.

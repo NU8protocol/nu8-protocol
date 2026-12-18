@@ -1,0 +1,25 @@
+{
+  "name": "nu8-protocol-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads, verifies, writes and signs Zcash NU8 (v7, Bonsai) transactions. Funded from Solana.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/",
+    "dev": "node lib/serve.mjs --dev",
+    "bundle": "node scripts/bundle.mjs",
+    "check:live": "node scripts/check-live.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0",
+    "@scure/bip32": "^2.5.0",
+    "@scure/bip39": "^2.5.0",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/web3.js": "^1.98.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

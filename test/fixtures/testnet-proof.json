@@ -1,0 +1,28 @@
+{
+  "network": "testnet",
+  "note": "Written and signed by this engine, accepted by Zcash testnet.",
+  "steps": [
+    {
+      "step": "transparent to Bonsai",
+      "txid": "389c3c2d3bc35b7a61e4b439d504c81468e1ffe34f8456ae9aced8020da52045",
+      "bytes": 244,
+      "feeZat": "2000",
+      "valueZat": "12498000",
+      "from": "tmJgfNznJMwJRAu8snr3ZzzzhKDmF6s56L8",
+      "to": "tutest10jny8awmrk3aetylpzah5rws6r84u8k07dgpagqs70r4khnus6l05kmh7kz0qrhsvg3vtpy7d8vvyj4vjukxa0p7",
+      "heightAtSend": 4759489,
+      "link": "https://testnet.zcashexplorer.app/transactions/389c3c2d3bc35b7a61e4b439d504c81468e1ffe34f8456ae9aced8020da52045"
+    },
+    {
+      "step": "Bonsai to transparent (Bonsai signature)",
+      "txid": "c1b69f7c72f553394dbfe3e2b636448891c2c484b4efdd258149b305a8cb9a94",
+      "bytes": 7992,
+      "feeZat": "10000",
+      "valueZat": "12488000",
+      "from": "tutest10jny8awmrk3aetylpzah5rws6r84u8k07dgpagqs70r4khnus6l05kmh7kz0qrhsvg3vtpy7d8vvyj4vjukxa0p7",
+      "to": "tmJgfNznJMwJRAu8snr3ZzzzhKDmF6s56L8",
+      "heightAtSend": 4759500,
+      "link": "https://testnet.zcashexplorer.app/transactions/c1b69f7c72f553394dbfe3e2b636448891c2c484b4efdd258149b305a8cb9a94"
+    }
+  ]
+}

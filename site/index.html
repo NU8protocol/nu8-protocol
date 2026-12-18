@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NU8 Protocol · The first Zcash NU8 transaction protocol on Solana</title>
+<meta name="description" content="Pay from Solana, land on Zcash behind a Bonsai post-quantum signature. Your browser writes and signs the NU8 transaction itself: no account, no custody, no server key.">
+<meta property="og:title" content="NU8 Protocol">
+<meta property="og:description" content="The first Zcash NU8 transaction protocol on Solana.">
+<meta property="og:image" content="%%ORIGIN%%/assets/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#verify">Skip to the verifier</a>
+<div class="wrap">
+
+<nav aria-label="Main">
+  <a class="brand" href="#top"><b>nu8</b><span> protocol</span></a>
+  <ul>
+    <li><a href="#verify">verify</a></li>
+    <li><a href="#move">move</a></li>
+    <li><a href="#vault">vault</a></li>
+    <li><a href="#bonsai">bonsai</a></li>
+    <li><a href="#docs">docs</a></li>
+  </ul>
+  <div class="right">
+    <button class="ca" id="ca" hidden title="Copy the contract address"><i>CA</i><span></span></button>
+    <a class="ic" id="gh" href="source/" aria-label="Source code" title="Source code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a>
+    <a class="ic" id="x" aria-label="X" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+    <button class="wallet" id="wallet">connect wallet</button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="copy">
+    <h1>The first Zcash NU8 transaction protocol on Solana.</h1>
+    <p class="lead"><b>Post-quantum Zcash from a Solana wallet</b>, where one signature turns SOL, USDC or ZEC into native Zcash, your browser writes the NU8 transaction itself, and the coins land behind a Bonsai signature, with no account, no custody and no key held by anyone but you.</p>
+    <div class="cta"><a class="btn p" href="#move">move to bonsai</a><a class="btn" href="#verify">verify a transaction</a></div>
+    <div class="tags"><span><i>■</i>post-quantum · bonsai</span><span><i>■</i>anonymous · no account</span><span><i>■</i>real zec</span><span><i>■</i>keys stay in your browser</span></div>
+  </div>
+  <div class="stage">
+    <canvas id="tree" width="680" height="580" role="img" aria-label="A bonsai tree drawn in characters, growing out of a coin stamped NU8"></canvas>
+    <div class="caps"><span>paid on solana · one signature</span><span class="r">landed on zcash · bonsai</span></div>
+  </div>
+</header>
+
+<section id="verify" aria-labelledby="verify-h">
+  <div class="term">
+    <div class="h"><span id="verify-h">verify any nu8 transaction</span><span id="mode" class="pill">reading zcash…</span></div>
+    <form class="pick" id="vf">
+      <label class="grow">transaction id <input id="vtx" placeholder="64 hexadecimal characters" autocomplete="off" spellcheck="false"></label>
+      <label>network <select id="vnet"><option value="mainnet">mainnet</option><option value="testnet">testnet</option></select></label>
+      <button class="btn p" id="vrun">verify it</button>
+    </form>
+    <div class="chips" id="vchips"></div>
+    <div class="log" id="vlog" aria-live="polite"><div><span class="o">&gt;</span> press <b>verify it</b>: the bytes are fetched from Zcash, the id is recomputed and every signature is checked, once by the API and once more inside this page.</div></div>
+  </div>
+  <div class="stats">
+    <div><small>zcash height</small><strong id="s-height">…</strong></div>
+    <div><small>nu8 active for</small><strong id="s-since">…</strong></div>
+    <div><small>zec moved into bonsai</small><strong id="s-zec">…</strong></div>
+    <div><small>moves into bonsai</small><strong id="s-moves">…</strong></div>
+  </div>
+</section>
+
+<section class="how" aria-labelledby="how-h">
+  <h2 id="how-h">How a Solana payment becomes a Bonsai coin</h2>
+  <article><pre>sol · usdc · zec</pre><h3>One signature on Solana</h3><p>Your wallet signs one deposit into the NEAR Intents route. No account, no sign-up, and nothing passes through us.</p></article>
+  <article><pre>-&gt; t1</pre><h3>Native ZEC arrives</h3><p>The route pays real ZEC to a one-time transparent address whose key was made in your browser. The route cannot pay NU8 addresses yet, hence this stop.</p></article>
+  <article><pre>[ v7 ]</pre><h3>Your browser writes NU8</h3><p>A version 7 transaction is built, priced with the ZIP 317 fee and signed on your device, then checked by the same verifier that reads mainnet.</p></article>
+  <article><pre>-&gt; tu1 · bonsai</pre><h3>It lands behind Bonsai</h3><p>A 42-byte output locked by a hash-based signature: your own vault, or any <code>tu1</code> address you paste.</p></article>
+</section>
+
+<section id="move" class="two" aria-labelledby="move-h">
+  <div>
+    <h2 id="move-h">Move to Bonsai from Solana</h2>
+    <p class="tx">Spend SOL, USDC or ZEC from a Solana wallet and receive native ZEC in a Bonsai output on Zcash. The route takes about two minutes; your browser then needs one Zcash block to see the coin and writes the NU8 transaction.</p>
+    <p class="tx dim">Keep this page open until the last line. If it closes, the coin waits on your transit address and the vault below finishes the move. The route moves about 0.0014 ZEC or more and keeps a fixed cost near 0.0003 ZEC. Not audited: start small.</p>
+  </div>
+  <form class="box" id="mf">
+    <div class="row">
+      <label>amount <input id="mamt" placeholder="0.05" inputmode="decimal" required></label>
+      <label>pay with <select id="mwith"><option>SOL</option><option>USDC</option><option>ZEC</option></select></label>
+    </div>
+    <label>to <select id="mto"><option value="vault">my Bonsai vault</option><option value="other">another tu1 address</option></select></label>
+    <label id="mdestl" hidden>bonsai address <input id="mdest" placeholder="tu1…" autocomplete="off" spellcheck="false"></label>
+    <div class="est" id="mest">Enter an amount to see what lands.</div>
+    <button class="btn p" id="mb">move it</button>
+    <div class="out" id="mout" aria-live="polite"></div>
+  </form>
+</section>
+
+<section id="vault" class="two" aria-labelledby="vault-h">
+  <div>
+    <h2 id="vault-h">Your Bonsai vault</h2>
+    <p class="tx">Twenty-four words made in this browser give one Bonsai address, derived the way ZIP 333 says, and one transit address, the first transparent address of the same words. The words are stored encrypted with your password, on this device only.</p>
+    <p class="tx dim">Write the words down: nobody can restore them for you. A Bonsai key signs at most 2,097,152 times in its life, far more than a person uses.</p>
+  </div>
+  <div class="box" id="vbox">
+    <div id="v-none">
+      <p class="est">No vault in this browser yet.</p>
+      <label>password <input id="vpass" type="password" autocomplete="new-password" placeholder="at least 8 characters"></label>
+      <div class="brow"><button class="btn p" id="vnew" type="button">create a vault</button><button class="btn" id="vimp" type="button">restore from words</button></div>
+      <label id="vwordsl" hidden>twenty-four words <textarea id="vwordsin" rows="3" autocomplete="off" spellcheck="false"></textarea></label>
+    </div>
+    <div id="v-has" hidden>
+      <div class="kv"><span>bonsai address</span><b><button class="cp" id="v-addr" type="button" title="Copy"></button></b></div>
+      <div class="kv"><span>in bonsai</span><b id="v-bal">…</b></div>
+      <div class="kv"><span>transit address</span><b><button class="cp" id="v-taddr" type="button" title="Copy"></button></b></div>
+      <div class="kv"><span>on transit</span><b id="v-tbal">…</b></div>
+      <div class="brow">
+        <button class="btn" id="v-sweep" type="button" hidden>finish: transit to bonsai</button>
+        <button class="btn" id="v-send" type="button">send from bonsai</button>
+        <button class="btn" id="v-words" type="button">show words</button>
+        <button class="btn" id="v-forget" type="button">remove</button>
+      </div>
+      <form id="v-sendf" hidden>
+        <label>to <input id="v-to" placeholder="tu1… or t1…" autocomplete="off" spellcheck="false" required></label>
+        <label>amount <input id="v-amt" placeholder="all" inputmode="decimal"><em>ZEC</em></label>
+        <button class="btn p" id="v-sendb">sign with bonsai and send</button>
+      </form>
+    </div>
+    <div class="out" id="vout" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="bonsai" aria-labelledby="bon-h">
+  <div class="sh"><h2 id="bon-h">Bonsai, the post-quantum signature of NU8</h2><span class="src">zip 273 · zip 274 · zip 333</span></div>
+  <div class="docs">
+    <div>
+      <p class="tx">Every Zcash coin spent with ECDSA shows its public key on the chain, and a large quantum computer could turn that key back into the private one. NU8 adds a second kind of transparent output, locked by Bonsai: a signature made of hashes only, with no elliptic curve to break.</p>
+      <div class="box plain nums">
+        <div class="kv"><span>public key</span><b>40 bytes</b></div>
+        <div class="kv"><span>signature</span><b>7,812 bytes</b></div>
+        <div class="kv"><span>output on the chain</span><b>42 bytes</b></div>
+        <div class="kv"><span>hash</span><b>BLAKE2</b></div>
+        <div class="kv"><span>signatures per key</span><b>2,097,152</b></div>
+        <div class="kv"><span>address</span><b>tu1…</b></div>
+      </div>
+      <p class="tx dim">Bonsai protects the signature, not your privacy: a Bonsai output is transparent, its amount and address are public. Zcash's shielded pool does not use post-quantum signatures yet.</p>
+    </div>
+    <div>
+      <h3>Sign one here</h3>
+      <p class="tx">This makes a throwaway Bonsai key in your browser, writes a version 7 transaction that spends a sample coin, signs it and verifies it. Nothing is sent: the coin does not exist.</p>
+      <button class="btn" id="demo">sign with bonsai in this browser</button>
+      <div class="out demo" id="demoout" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<section id="docs" aria-labelledby="docs-h">
+  <div class="sh"><h2 id="docs-h">For builders and agents</h2><span class="src">no key · no account · <a id="l-open" target="_blank" rel="noopener">openapi</a></span></div>
+  <div class="docs">
+    <div>
+      <h3>Verify a transaction</h3>
+      <p class="tx">One call returns the decoded transaction, the recomputed id and a verdict for each signature, ECDSA or Bonsai.</p>
+      <pre class="code" id="c-verify"></pre>
+    </div>
+    <div>
+      <h3>Write one yourself</h3>
+      <p class="tx">The engine that runs on this page is one file. It plans, signs and checks a NU8 transaction; the relay only carries transactions it has verified.</p>
+      <pre class="code" id="c-build"></pre>
+    </div>
+  </div>
+  <div class="routes" id="routes"></div>
+</section>
+
+<section id="checks" aria-labelledby="chk-h">
+  <div class="sh"><h2 id="chk-h">Check it yourself</h2><span class="src">every line is read again when this page loads</span></div>
+  <div class="checks" id="checklist"></div>
+</section>
+
+<section id="status" class="cols3 duo" aria-labelledby="st-h">
+  <div><h2 id="st-h">Status</h2><p class="tx dim">Nothing here is called live unless it can be checked from this page.</p></div>
+  <div><h3 class="lab">works now</h3><ul class="ul" id="st-live"></ul></div>
+</section>
+
+<section id="token" class="two" aria-labelledby="tk-h">
+  <div><h2 id="tk-h">$NU8</h2><p class="tx" id="tk-note">$NU8 is not launched. When it is, its contract address appears here and in the bar at the top, and that address is the only one to trust. NU8 Protocol is an independent project: NU8 is the name of Zcash's network upgrade, and nothing here speaks for the teams that built it.</p></div>
+  <div class="box plain"><div class="kv"><span>ticker</span><b>$NU8</b></div><div class="kv"><span>chain</span><b>Solana</b></div><div class="kv"><span>contract</span><b id="tk-ca">not launched</b></div></div>
+</section>
+
+<section id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Questions</h2>
+  <details><summary>What is NU8?</summary><p>Zcash's network upgrade of December 2026. It brought a new transaction format, version 7, and a new kind of transparent output whose spending signature is post-quantum. Every transaction this site writes uses that format.</p></details>
+  <details><summary>What is Bonsai?</summary><p>The post-quantum signature NU8 introduced. It is built from hash functions only, so the attack a quantum computer runs against elliptic curves does not apply to it. The price is size: a signature is 7,812 bytes, and the fee of a transaction that spends a Bonsai coin is about five times a small legacy one.</p></details>
+  <details><summary>What exactly is first here?</summary><p>Zcash wallets write NU8 transactions on Zcash. As far as we found, nothing else lets a Solana wallet fund one, and nothing else writes and signs it in a web page. If you know of an earlier one, tell us and this line changes.</p></details>
+  <details><summary>Is it private?</summary><p>No account, no API key and no email: a wallet signature is all it takes. But a Bonsai output is transparent, so amounts and addresses are public on Zcash, and the Solana deposit is public too. Post-quantum is about who can spend a coin, not who can see it.</p></details>
+  <details><summary>Where are my keys?</summary><p>In your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
+  <details><summary>Why a transit address?</summary><p>The Solana route pays ordinary Zcash addresses and refuses NU8 ones today. So it pays a transparent address made from your words, and your browser moves the coin into Bonsai in the next block. The day the route pays <code>tu1</code> addresses, this stop goes away.</p></details>
+  <details><summary>Can I restore my vault elsewhere?</summary><p>The Bonsai key follows ZIP 333 and the transit key is the first BIP 44 address of the same words, so a wallet that follows the same rules should find both. We have checked our derivation against the official test vectors, not yet against another wallet's restore.</p></details>
+</section>
+
+<footer>
+  <span class="brand"><b>nu8</b><span> protocol</span></span>
+  <span class="fl"><a href="#verify">verify</a><a href="#docs">docs</a><a href="source/">source</a><a id="f-health" target="_blank" rel="noopener">health</a></span>
+</footer>
+</div>
+
+<dialog id="pick"><h3>Connect a wallet</h3><div id="picklist"></div><button class="btn" id="pickx">close</button></dialog>
+<dialog id="wordsd"><h3>Your twenty-four words</h3><p class="est">Anyone who reads them can spend your coins. Write them on paper.</p><div class="words" id="wordsout"></div><button class="btn" id="wordsx">I wrote them down</button></dialog>
+<dialog id="passd"><form method="dialog" id="passf"><h3>Unlock your vault</h3><label>password <input id="passin" type="password" autocomplete="current-password"></label><div class="est" id="passerr"></div><div class="brow"><button class="btn p" value="ok">unlock</button><button class="btn" value="no" type="button" id="passx">cancel</button></div></form></dialog>
+<script src="tree.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
