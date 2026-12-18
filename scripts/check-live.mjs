@@ -68,6 +68,15 @@ await step("route", async () => {
   ok("a route opens with a real deposit address", o.opened === true && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(o.depositAddress || "") && o.send.to === o.depositAddress, o.depositAddress);
   const st = (await get(api + "/v1/route/status?deposit=" + o.depositAddress)).json;
   ok("the bridge knows that route and waits for the deposit", st.status === "PENDING_DEPOSIT", st.status);
+  // the same route to the shielded pool: priced, then opened for real to an address built from an official test vector
+  const sq = (await get(api + "/v1/route/quote?asset=SOL&amount=0.05&to=shielded")).json;
+  ok("a shielded quote is signed by the bridge too", sq.destination === "shielded" && /^ed25519:/.test(sq.bridge.signature) && BigInt(sq.landing.landsAtLeastZat) > 0n, sq.landing.landsAtLeastZat + " zat");
+  const vector = "u18a5uxx3zvkr4xv8ncx562gppvr2z4ymxw8hu5qv7dxnmuwnh729756fwaxh7ay0zstlc6t0v3t92ya3n63jp4tktngnlk5gnfutgk5q6";
+  const so = (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05", payer: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", shielded: vector, manual: true })).json;
+  ok("a route opens to a shielded address", so.opened === true && so.destination === "shielded" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(so.depositAddress || ""), so.depositAddress);
+  ok("the bridge waits for that deposit", (await get(api + "/v1/route/status?deposit=" + so.depositAddress)).json.status === "PENDING_DEPOSIT");
+  const mixed = "u1pg2aaph7jp8rpf6yhsza25722sg5fcn3vaca6ze27hqjw7jvvhhuxkpcg0ge9xh6drsgdkda8qjq5chpehkcpxf87rnjryjqwymdheptpvnljqqrjqzjwkc2ma6hcq666kgwfytxwac8eyex6ndgr6ezte66706e3vaqrd25dzvzkc69kw0jgywtd0cmq52q5lkw6uh7hyvzjse8ksx";
+  ok("a shielded route refuses an address that could land in the open", (await post(api + "/v1/route/open", { asset: "SOL", amount: "0.05", payer: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", shielded: mixed, manual: true })).status === 400);
 });
 await step("relay", async () => {
   ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);

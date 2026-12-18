@@ -41,7 +41,7 @@
     <h1>The first Zcash NU8 transaction protocol on Solana.</h1>
     <p class="lead"><b>Post-quantum Zcash from a Solana wallet</b>, where one signature turns SOL, USDC or ZEC into native Zcash, your browser writes the NU8 transaction itself, and the coins land behind a Bonsai signature, with no account, no custody and no key held by anyone but you.</p>
     <div class="cta"><a class="btn p" href="#move">move to bonsai</a><a class="btn" href="#verify">verify a transaction</a></div>
-    <div class="tags"><span><i>■</i>post-quantum · bonsai</span><span><i>■</i>anonymous · no account</span><span><i>■</i>real zec</span><span><i>■</i>keys stay in your browser</span></div>
+    <div class="tags"><span><i>■</i>post-quantum · bonsai</span><span><i>■</i>anonymous · no account</span><span><i>■</i>shielded · zero-knowledge</span><span><i>■</i>real zec</span><span><i>■</i>keys stay in your browser</span></div>
   </div>
   <div class="stage">
     <canvas id="tree" width="680" height="580" role="img" aria-label="A bonsai tree drawn in characters, growing out of a coin stamped NU8"></canvas>
@@ -81,14 +81,16 @@
     <h2 id="move-h">Move to Bonsai from Solana</h2>
     <p class="tx">Spend SOL, USDC or ZEC from a Solana wallet and receive native ZEC in a Bonsai output on Zcash. The route takes about two minutes; your browser then needs one Zcash block to see the coin and writes the NU8 transaction.</p>
     <p class="tx dim">Keep this page open until the last line. If it closes, the coin waits on your transit address and the vault below finishes the move. The route moves about 0.0014 ZEC or more and keeps a fixed cost near 0.0003 ZEC. Not audited: start small.</p>
+    <p class="tx dim"><b class="new">new</b> Or land shielded: choose <b>a shielded address</b> and the route pays your ZEC into Zcash's shielded pool, where zero-knowledge proofs hide amounts and addresses. No vault is needed. The route publishes the amount and the destination of that one payment; privacy starts once the coin is in the pool. The route writes that transaction, not this engine, and the shielded pool is not post-quantum yet.</p>
   </div>
   <form class="box" id="mf">
     <div class="row">
       <label>amount <input id="mamt" placeholder="0.05" inputmode="decimal" required></label>
       <label>pay with <select id="mwith"><option>SOL</option><option>USDC</option><option>ZEC</option></select></label>
     </div>
-    <label>to <select id="mto"><option value="vault">my Bonsai vault</option><option value="other">another tu1 address</option></select></label>
+    <label>to <select id="mto"><option value="vault">my Bonsai vault</option><option value="other">another tu1 address</option><option value="shielded">a shielded address · private</option></select></label>
     <label id="mdestl" hidden>bonsai address <input id="mdest" placeholder="tu1…" autocomplete="off" spellcheck="false"></label>
+    <label id="mshl" hidden>shielded address <input id="msh" placeholder="u1… (shielded only, from a Zcash wallet)" autocomplete="off" spellcheck="false"></label>
     <div class="est" id="mest">Enter an amount to see what lands.</div>
     <button class="btn p" id="mb">move it</button>
     <button class="lnk" id="mman" type="button" aria-expanded="false" aria-controls="mmanbox">no wallet in this browser? send the deposit yourself</button>
@@ -195,7 +197,8 @@
   <details><summary>What is NU8?</summary><p>Zcash's network upgrade of December 2026. It brought a new transaction format, version 7, and a new kind of transparent output whose spending signature is post-quantum. Every transaction this site writes uses that format.</p></details>
   <details><summary>What is Bonsai?</summary><p>The post-quantum signature NU8 introduced. It is built from hash functions only, so the attack a quantum computer runs against elliptic curves does not apply to it. The price is size: a signature is 7,812 bytes, and the fee of a transaction that spends a Bonsai coin is about five times a small legacy one.</p></details>
   <details><summary>What exactly is first here?</summary><p>Zcash wallets write NU8 transactions on Zcash. As far as we found, nothing else lets a Solana wallet fund one, and nothing else writes and signs it in a web page. If you know of an earlier one, tell us and this line changes.</p></details>
-  <details><summary>Is it private?</summary><p>No account, no API key and no email: a wallet signature is all it takes. But a Bonsai output is transparent, so amounts and addresses are public on Zcash, and the Solana deposit is public too. Post-quantum is about who can spend a coin, not who can see it.</p></details>
+  <details><summary>Is it private?</summary><p>No account, no API key and no email: a wallet signature is all it takes. A Bonsai output is transparent, so amounts and addresses are public on Zcash: post-quantum is about who can spend a coin, not who can see it. For privacy, choose a shielded address as the destination: the coin lands in Zcash's shielded pool, where zero-knowledge proofs hide amounts and addresses. The Solana deposit and the route's payment into the pool stay public; what happens inside the pool does not.</p></details>
+  <details><summary>Bonsai or shielded?</summary><p>They protect different things, and today you choose one. Bonsai protects the signature against a quantum computer and leaves the coin in the open. The shielded pool hides the coin with zero-knowledge proofs, and its signatures are not post-quantum yet. Zcash has said a post-quantum shielded pool comes next.</p></details>
   <details><summary>Where are my keys?</summary><p>In your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
   <details><summary>Why a transit address?</summary><p>The Solana route pays ordinary Zcash addresses and refuses NU8 ones today. So it pays a transparent address made from your words, and your browser moves the coin into Bonsai in the next block. The day the route pays <code>tu1</code> addresses, this stop goes away.</p></details>
   <details><summary>Can I restore my vault elsewhere?</summary><p>The Bonsai key follows ZIP 333 and the transit key is the first BIP 44 address of the same words, so a wallet that follows the same rules should find both. We have checked our derivation against the official test vectors, not yet against another wallet's restore.</p></details>

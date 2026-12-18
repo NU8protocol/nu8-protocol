@@ -6,7 +6,8 @@ import { hex, unhex } from "../core/bytes.mjs";
 import { decode, encode, txid, authDigest, signatureDigest } from "../core/v7.mjs";
 import { checkSignatures, checkBalance } from "../core/check.mjs";
 import { verify, sign, generate, PARAMETER_BLOCK } from "../core/bonsai.mjs";
-import { readAddress, bonsaiAddress, transparentAddress } from "../core/address.mjs";
+import { readAddress, bonsaiAddress, transparentAddress, unifiedAddress } from "../core/address.mjs";
+import { shieldedDestination } from "../lib/bridge.mjs";
 import { bonsaiSecret, bonsaiKey, transitKey, newWords, wordsAreValid, seedFromWords } from "../core/keys.mjs";
 import { plan, signAll, conventionalFee } from "../core/build.mjs";
 import { p2pkhScript } from "../core/script.mjs";
@@ -155,4 +156,18 @@ test("routes that need no network", async () => {
   assert.equal((await call("POST", "/v1/tx/decode", {}, { hex: "00".repeat(40) }))[1].nu8, false);
   assert.equal((await call("GET", "/v1/route/quote", { asset: "DOGE", amount: "1" }))[0], 400);
   assert.equal((await call("GET", "/v1/nothing"))[0], 404);
+});
+
+test("a shielded destination is a mainnet u1 address with Orchard and nothing transparent", () => {
+  const orchard = "d4714ee761d1ae823b6972152e20957fefa3f6e3129ea4dfb0a9e98703a63dab929589d6dc51c970f935b3";   // first official ZIP 316 vector
+  const sapling = "d8ef8293d26de832e7193f296ba1922d90f122c6135bc231eebd91efdb03b1a8606771cd4fd6480574d43e";
+  const u = (prefix, receivers, network = "mainnet") => unifiedAddress(prefix, receivers, network);
+  assert.equal(shieldedDestination(u("u", [{ type: "orchard", data: orchard }])).ok, true);
+  assert.equal(shieldedDestination(u("u", [{ type: "sapling", data: sapling }, { type: "orchard", data: orchard }])).ok, true);
+  assert.match(shieldedDestination(u("u", [{ type: "sapling", data: sapling }])).reason, /Orchard/);                       // Sapling takes no deposits since NU8
+  assert.match(shieldedDestination(u("u", [{ type: "p2pkh", data: new Uint8Array(20) }, { type: "orchard", data: orchard }])).reason, /transparent/);
+  assert.match(shieldedDestination(u("zu", [{ type: "orchard", data: orchard }])).reason, /zu1/);                          // the route refuses revision 2 today
+  assert.match(shieldedDestination(u("u", [{ type: "orchard", data: orchard }], "testnet")).reason, /mainnet/);
+  assert.equal(shieldedDestination(transparentAddress(new Uint8Array(20), "p2pkh", "mainnet")).ok, false);
+  assert.equal(shieldedDestination("hello").ok, false);
 });

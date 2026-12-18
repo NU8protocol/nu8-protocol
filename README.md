@@ -36,6 +36,16 @@ Bonsai outputs NU8 introduced, and a route that funds them from a Solana wallet.
 The server holds no key and no funds. The stop on a transparent address exists because the route does not pay NU8
 addresses yet.
 
+## The shielded destination
+
+The same route can pay a shielded address instead: give `shielded` (a mainnet `u1` address with an Orchard receiver and
+no transparent one) in place of `transit`. The route then pays into Zcash's shielded pool in a transaction it writes
+itself; this engine opens the route, checks the address and follows the status. No vault is involved.
+
+What that gives and what it does not: inside the pool, zero-knowledge proofs hide amounts and addresses. The Solana
+deposit is public, and the route publishes the amount and the destination of its payment. The shielded pool is not
+post-quantum. No arrival through this path has been recorded here yet.
+
 ## Checked against
 
 - The reference Bonsai known-answer tests: 33 of 33, and signatures made here are byte for byte the reference's.
@@ -53,7 +63,9 @@ node scripts/bundle.mjs     # site/assets/engine.js
 
 ## What it does not do
 
-- Nothing here makes a payment private: Bonsai outputs are transparent. Post-quantum is about who can spend a coin.
+- A Bonsai output is not private: it is transparent. Post-quantum is about who can spend a coin. Privacy comes only
+  from the shielded destination, and only once the coin is in the pool.
+- It writes no shielded transaction and no zero-knowledge proof: the route does that part.
 - Transparent bundles only. Shielded parts of a transaction are read past, not hashed.
 - Single-key Bonsai bodies only.
 - No audit. Several of the specifications are still marked Draft.

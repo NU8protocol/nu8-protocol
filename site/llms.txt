@@ -37,8 +37,8 @@ GET  /api/v1/address         read an address
 GET  /api/v1/coins           unspent coins of a transparent or Bonsai address
 GET  /api/v1/fee             ZIP 317 fee of a shape
 POST /api/v1/broadcast       relay a signed version 7 transaction {"hex"}; refused unless every signature verifies
-GET  /api/v1/route/quote     Solana to ZEC quote
-POST /api/v1/route/open      opens the route, returns its deposit address and an unsigned Solana deposit {"asset","amount","payer","transit"}; with "manual": true, the address alone, for a transfer from any wallet
+GET  /api/v1/route/quote     Solana to ZEC quote; add to=shielded for the shielded pool
+POST /api/v1/route/open      opens the route, returns its deposit address and an unsigned Solana deposit {"asset","amount","payer","transit"}; with "manual": true, the address alone, for a transfer from any wallet; with "shielded": "u1…" in place of "transit", the route pays that shielded address
 GET  /api/v1/route/status    where a route is {deposit}
 GET  /api/v1/proof           transactions written by this engine
 GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
@@ -47,6 +47,10 @@ GET  /api/v1/openapi.json    machine-readable list
 ## Honest limits
 
 - Bonsai makes the spending signature post-quantum. It does not make anything private: Bonsai outputs are transparent.
+- A second destination is the shielded pool: the route pays a shielded-only u1 address (Orchard), where zero-knowledge
+  proofs hide amounts and addresses. The route writes that transaction, not this engine. The route publishes the amount
+  and the destination of its payment; privacy starts once the coin is in the pool. The shielded pool is not post-quantum.
+  No arrival through this path has been recorded by this site yet.
 - The Solana route refuses NU8 addresses today, so it pays a transit address and the browser makes the last move.
 - Transparent bundles only. No shielded parts, no multi-signature bodies.
 - Not audited. Several of the specifications it follows are still marked Draft.
