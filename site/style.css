@@ -240,6 +240,7 @@ nav ul a.on{color:var(--gold)}
 }
 @media (max-width:520px){.chead{grid-template-columns:64px 1fr;gap:14px}.chead img{width:64px;height:64px}.chead h1{font-size:26px}.box .row.eq{grid-template-columns:1fr}}
 nav ul a.hot{color:var(--gold)}
+.soon{color:var(--gold)}
 .padhome .cta{margin-bottom:0}
 @media (min-width:981px){.launch{grid-template-columns:minmax(0,600px) minmax(0,1fr)}}
 .drop{min-width:0}.drop span{min-width:0;overflow-wrap:anywhere}

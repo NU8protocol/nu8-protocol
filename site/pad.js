@@ -77,7 +77,7 @@ async function loadPad() {
   if (!PAD) { pill.textContent = "engine not reachable"; pill.className = "pill"; return; }
   const label = { open: "open · mainnet", local: "local server · simulation only", setup: "not open yet", closed: "not open yet" }[PAD.mode];
   pill.textContent = label; pill.className = "pill " + (PAD.mode === "open" ? "live" : "sim");
-  why.textContent = PAD.mode === "open" ? "Coins launch on Raydium LaunchLab under the platform " + short(PAD.platform.id, 5) + ". The server holds each coin's wallet and vault: custody, not audited." : PAD.why || "";
+  why.textContent = PAD.mode === "closed" || PAD.mode === "setup" ? "Launches open as soon as the launchpad's engine is switched on. Everything else on this page is live." : PAD.mode === "open" ? "Coins launch on Raydium LaunchLab under the platform " + short(PAD.platform.id, 5) + ". The server holds each coin's wallet and vault: custody, not audited." : PAD.why || "";
   const total = PAD.platform.creatorFee + PAD.platform.platformFee + PAD.platform.raydiumFee;
   $("s-fee").textContent = pct(PAD.platform.creatorFee);
   $("k-fee").textContent = pct(total); $("k-coin").textContent = pct(PAD.platform.creatorFee); $("k-split").textContent = pct(PAD.rules.fees.toVault) + " · " + pct(PAD.rules.fees.toLauncher);
@@ -296,7 +296,7 @@ async function route() {
   if (VIEW === "home") { showHome(); timer = setInterval(showHome, 30000); }
   if (VIEW === "coin") { await showCoin(m[1]); let beat = 0; timer = setInterval(() => { if (document.hidden) return; showCoin(m[1]); if (++beat % 4 === 0 && COIN) ask("/v1/pad/pulse", { id: COIN.id }).catch(() => {}); }, 15000); }
   if (VIEW === "api") showApi();
-  if (VIEW === "launch") { const closed = PAD && (PAD.mode === "closed" || PAD.mode === "setup"); $("l1err").innerHTML = closed ? bad(PAD.why + " Launches open when it is.") : ""; $("l1go").disabled = !!closed; }
+  if (VIEW === "launch") { const closed = PAD && (PAD.mode === "closed" || PAD.mode === "setup"); $("l1err").innerHTML = closed ? '<span class="soon">Launches are not open yet. They open as soon as the launchpad\'s engine is switched on.</span>' : ""; $("l1go").disabled = !!closed; }
 }
 window.addEventListener("hashchange", route);
 $("wallet").onclick = () => chooseWallet(); $("pickx").onclick = () => $("pick").close();
