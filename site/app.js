@@ -408,21 +408,50 @@ async function refresh() {
   const sh = check(H && H.solanaRoute.open ? "ok" : "bad", "Route to the shielded pool", H && H.solanaRoute.open ? "asking for a quote…" : "the route did not answer", API + "/v1/route/quote?asset=SOL&amount=0.05&to=shielded");
   if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05&to=shielded").then((q) => { sh.querySelector("span").innerHTML = "open · 0.05 SOL lands shielded as at least " + zec(q.landing.landsAtLeastZat) + " ZEC · paid by the route, not written by this engine · no arrival recorded here yet"; }).catch((e) => { sh.className = "c bad"; sh.querySelector("span").textContent = e.message; });
   check("no", "Route paying tu1 directly", "not live: the route refuses NU8 addresses today, hence the transit address", "");
+  const ag = check("", "Agents (MCP endpoint)", "asking for its tools…", API + "/v1/mcp");
+  mcp("tools/list").then((r) => { const t = r.result.tools; ag.className = "c ok"; ag.querySelector("i").textContent = "■"; ag.querySelector("span").innerHTML = t.length + " tools answered · " + t.filter((x) => x.annotations.readOnlyHint).length + " read-only · none signs for the agent"; }).catch(() => { ag.className = "c bad"; ag.querySelector("i").textContent = "×"; ag.querySelector("span").textContent = "the endpoint did not answer"; });
   check(H ? "ok" : "bad", "Keys held by the server", H ? esc(H.engine.serverKeys) + " · custody: " + esc(H.engine.custody) : "unknown", API + "/v1/health");
   check("ok", "Source", "the engine as it runs, the tests and the official vectors it passes", "source/");
   check("no", "Audit", "none", "");
   check(LINKS.ca ? "ok" : "no", "$NU8", LINKS.ca ? esc(LINKS.ca) : "not launched", "");
-  $("st-live").innerHTML = ["Verifying any NU8 transaction: id, auth digest, ECDSA and Bonsai signatures", "A Bonsai vault made and kept in your browser", "Writing and signing version 7 transactions on your device", "The route from Solana (SOL, USDC, ZEC) to your transit address", "The same route to a shielded address: the bridge accepts it and opens (new, first arrivals not recorded here yet)", "A relay that only carries transactions it has verified"].map((t) => "<li>" + t + "</li>").join("");
+  $("st-live").innerHTML = ["Verifying any NU8 transaction: id, auth digest, ECDSA and Bonsai signatures", "A Bonsai vault made and kept in your browser", "Writing and signing version 7 transactions on your device", "The route from Solana (SOL, USDC, ZEC) to your transit address", "The same route to a shielded address: the bridge accepts it and opens (new, first arrivals not recorded here yet)", "A relay that only carries transactions it has verified", "A Model Context Protocol endpoint: agents read the launchpad and prepare launches, trades and burns that their own wallet signs (new)"].map((t) => "<li>" + t + "</li>").join("");
 }
 function statics() {
   $("f-health").href = API + "/v1/health"; $("l-open").href = API + "/v1/openapi.json";
   $("c-verify").textContent = "curl \"" + API + "/v1/tx?txid=<id>\"\n\n{\n  \"nu8\": true, \"version\": 7,\n  \"bonsai\": { \"inputs\": 5, \"outputs\": 1, \"flow\": \"within Bonsai\" },\n  \"recomputed\": { \"txidMatches\": true, \"authDigestMatches\": true },\n  \"signatures\": { \"allValid\": true, \"inputs\": [\n    { \"kind\": \"bonsai\", \"verdict\": \"valid\", \"signatureBytes\": 7812 }, …\n  ] }\n}\n\n# add &network=testnet for testnet, &raw=1 for the bytes";
   $("c-build").textContent = "import * as nu8 from\n  \"" + location.origin + (local ? location.pathname.replace(/[^/]*$/, "") : "/") + "assets/engine.js\";\n\nconst seed = nu8.seedFromWords(words);\nconst vault = nu8.bonsaiKey(seed);        // tu1… (ZIP 333)\nconst transit = nu8.transitKey(seed);     // t1…\n\nconst api = \"" + API + "\";\nconst { coins, height } = await (await fetch(\n  api + \"/v1/coins?address=\" + transit.address)).json();\nconst plan = nu8.plan({ coins, height, sweep: true,\n  pay: [{ address: vault.address }] });\n// signs, then verifies its own work\nconst tx = nu8.signAll(plan, { transit });\n\nawait fetch(api + \"/v1/broadcast\", { method: \"POST\",\n  headers: { \"content-type\": \"application/json\" },\n  body: JSON.stringify({ hex: tx.hex }) });";
-  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: its deposit address and the unsigned deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."]];
+  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: its deposit address and the unsigned deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."], ["POST", "/mcp", "The same engine as Model Context Protocol tools, for agents."]];
   $("routes").innerHTML = R.map((r) => "<div><i>" + r[0] + "</i><b>" + r[1] + "</b><span>" + r[2] + "</span></div>").join("");
   if (LINKS.x) { $("x").href = LINKS.x; $("x").target = "_blank"; $("x").rel = "noopener"; }
   if (LINKS.github) { $("gh").href = LINKS.github; $("gh").target = "_blank"; $("gh").rel = "noopener"; }
   if (LINKS.ca) { const b = $("ca"); b.hidden = false; b.querySelector("span").textContent = short(LINKS.ca, 4); b.onclick = () => navigator.clipboard.writeText(LINKS.ca).then(() => { b.querySelector("span").textContent = "copied"; setTimeout(() => { b.querySelector("span").textContent = short(LINKS.ca, 4); }, 1200); }); $("tk-ca").textContent = LINKS.ca; $("tk-note").textContent = "$NU8 is live on Solana. This address is the only one to trust. NU8 Protocol is an independent project: NU8 is the name of Zcash's network upgrade."; }
+}
+
+// ---- agents: the page speaks to the MCP endpoint exactly as an agent does -------------------------
+let rpcId = 0;
+async function mcp(method, params) {
+  const r = await fetch(API + "/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) });
+  const j = await r.json(); if (j.error) throw new Error(j.error.message); return j;
+}
+const TRY = [["list_coins", {}], ["launchpad_status", {}], ["get_vault", { coin: "nu8" }], ["verify_transaction", { txid: SAMPLE }], ["quote_route", { asset: "SOL", amount: "0.05" }], ["zcash_network", {}], ["protocol_status", {}]];
+function agents() {
+  const url = API + "/mcp", cmd = "claude mcp add --transport http nu8 " + url;
+  const copy = (b, t) => { b.textContent = t; b.onclick = () => navigator.clipboard.writeText(t).then(() => { b.textContent = "copied"; setTimeout(() => { b.textContent = t; }, 1200); }); };
+  copy($("ag-cmd"), cmd); copy($("ag-url"), url);
+  $("ag-tool").innerHTML = TRY.map(([n, a], i) => '<option value="' + i + '">' + n + (Object.keys(a).length ? " · " + esc(Object.values(a).map((v) => short(String(v), 6)).join(" ")) : "") + "</option>").join("");
+  mcp("tools/list").then((r) => { const n = r.result.tools.length; $("ag-pill").textContent = n + " tools live"; $("ag-pill").className = "pill live"; $("ag-n").textContent = String(n); })
+    .catch(() => { $("ag-pill").textContent = "not answering"; $("ag-pill").className = "pill sim"; });
+  $("agf").onsubmit = async (e) => {
+    e.preventDefault();
+    const [name, args] = TRY[Number($("ag-tool").value)], log = $("ag-log"), b = $("ag-run"); b.disabled = true;
+    say(log, '<span class="o">&gt;</span> POST ' + esc(new URL(url).pathname) + ' · <b>tools/call</b> ' + esc(name) + " " + esc(JSON.stringify(args)), true);
+    try {
+      const t0 = performance.now(), r = await mcp("tools/call", { name, arguments: args }), ms = Math.round(performance.now() - t0);
+      say(log, (r.result.isError ? bad("the tool refused") : ok("answered")) + " in " + ms + " ms · jsonrpc 2.0 · id " + r.id);
+      const pre = document.createElement("pre"); pre.textContent = JSON.stringify(r.result.structuredContent, null, 1).slice(0, 2600); log.appendChild(pre);
+    } catch (err) { say(log, bad(err.message)); }
+    finally { b.disabled = false; }
+  };
 }
 
 // ---- wiring -------------------------------------------------------------------------------------
@@ -449,7 +478,7 @@ $("v-forget").onclick = () => { if (confirm("Remove the vault from this browser?
 $("v-sweep").onclick = async () => { const out = $("vout"), b = $("v-sweep"), pending = store.get("nu8.pending"); b.disabled = true; say(out, "Moving the transit coin into Bonsai…", true); try { await sweepTransit((pending && pending.dest) || V.bonsai, out); } catch (e) { say(out, bad(e.message)); } finally { b.disabled = false; } };
 document.addEventListener("click", (e) => { const id = e.target && e.target.dataset && e.target.dataset.verify; if (id) { $("vtx").value = id; $("vnet").value = "mainnet"; verify(); } });
 
-statics(); paintWallet(); paintVault();
+statics(); agents(); paintWallet(); paintVault();
 const wanted = new URLSearchParams(location.search);
 $("vtx").value = /^[0-9a-f]{64}$/.test(wanted.get("tx") || "") ? wanted.get("tx") : SAMPLE;
 if (wanted.get("net") === "testnet") $("vnet").value = "testnet";

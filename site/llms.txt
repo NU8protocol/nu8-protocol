@@ -44,6 +44,17 @@ GET  /api/v1/proof           transactions written by this engine
 GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
 GET  /api/v1/openapi.json    machine-readable list
 
+## For agents (Model Context Protocol)
+
+Endpoint: POST %%ORIGIN%%/api/mcp   (streamable HTTP, stateless, JSON answers, no key, no session)
+Described in plain JSON at GET %%ORIGIN%%/api/v1/mcp
+Add it: claude mcp add --transport http nu8 %%ORIGIN%%/api/mcp
+
+Sixteen tools. Read-only: protocol_status, zcash_network, verify_transaction, read_address, quote_route,
+launchpad_status, list_coins, get_coin, get_vault, quote_launch, burn_status. They prepare a Solana transaction for
+the agent's own wallet to sign: prepare_launch, refresh_launch, prepare_trade, prepare_burn. It relays a transaction
+that is already signed, for real: send_signed_transaction. No tool signs for the agent. The launchpad is custody.
+
 ## Launchpad (%%ORIGIN%%/pad)
 
 A coin launched here goes live on Raydium LaunchLab from a wallet made for it alone. Its trading fees are claimed,

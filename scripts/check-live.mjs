@@ -97,6 +97,23 @@ await step("launchpad", async () => {
   const tok = (await get(api + "/v1/pad/coin?id=nu8")).json;
   ok("the $NU8 vault is a Bonsai address read on Zcash", tok.vault && /^tu1/.test(tok.vault.address) && tok.vault.heldZat !== undefined, tok.vault && tok.vault.address.slice(0, 14));
 });
+await step("agents", async () => {
+  const rpc = async (method, params, id = 1) => (await post(api + "/mcp", { jsonrpc: "2.0", id, method, params }));
+  const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check-live", version: "1" } });
+  ok("the MCP endpoint answers initialize", init.status === 200 && init.json.result.protocolVersion === "2025-06-18" && init.json.result.serverInfo.name === "nu8-protocol");
+  const tools = (await rpc("tools/list")).json.result.tools;
+  ok("it lists its tools", tools.length === 16 && tools.filter((t) => t.annotations.readOnlyHint).length === 11, tools.length + " tools");
+  ok("health says the same", health.agents && health.agents.mcp === api + "/mcp" && health.agents.tools === tools.length && health.agents.signsForYou === false);
+  const v = (await rpc("tools/call", { name: "verify_transaction", arguments: { txid: SAMPLE } })).json.result;
+  ok("a tool verifies the mainnet sample", v.isError === false && v.structuredContent.signatures.allValid === true && v.structuredContent.bonsai.inputs === 5);
+  const coins = (await rpc("tools/call", { name: "list_coins", arguments: {} })).json.result;
+  ok("a tool reads the launchpad's coins", coins.isError === false && Array.isArray(coins.structuredContent.coins), coins.structuredContent.coins.length + " listed");
+  const refused = (await rpc("tools/call", { name: "prepare_trade", arguments: { mint: "x", owner: "y", side: "buy", amount: "1" } })).json.result;
+  ok("a tool refuses a bad address without building anything", refused.isError === true && refused.structuredContent.error === "bad-address");
+  ok("an unknown tool is a JSON-RPC error", (await rpc("tools/call", { name: "no_such_tool" })).json.error.code === -32602);
+  const g = await get(api + "/mcp");
+  ok("GET on the endpoint is 405 and says how to use it", g.status === 405 && /POST/.test(g.json.message));
+});
 await step("relay", async () => {
   ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);
   // a real transaction with one bit of a signature flipped must never be relayed

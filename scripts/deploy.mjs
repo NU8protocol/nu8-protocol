@@ -83,6 +83,8 @@ const files = [
   ["lib/pad-keys.mjs", "pad-keys.mjs", "How each coin's wallet and vault derive from one secret"],
   ["lib/pad-store.mjs", "pad-store.mjs", "Where the launchpad keeps its records"],
   ["lib/pad-routes.mjs", "pad-routes.mjs", "The launchpad's routes"],
+  ["lib/mcp.mjs", "mcp.mjs", "The API as Model Context Protocol tools, for agents"],
+  ["test/mcp.test.mjs", "mcp.test.mjs", "The agents' door: its tests"],
   ["site/pad.js", "site-pad.js", "The launchpad page's script"],
   ["test/pad.test.mjs", "pad.test.mjs", "The launchpad's tests"],
   ["api/index.mjs", "api-index.mjs", "The hosted function"],

@@ -20,6 +20,7 @@ Bonsai outputs NU8 introduced, and a route that funds them from a Solana wallet.
 | `lib/chain.mjs` | Reads Zcash (two public sources) and relays signed transactions |
 | `lib/bridge.mjs` | From Solana to native ZEC through NEAR Intents |
 | `lib/app.mjs` | The API |
+| `lib/mcp.mjs` | The same API as Model Context Protocol tools, for agents (`POST /mcp`) |
 | `site/` | The page: verifier, vault, move, docs |
 | `test/` | Official vectors, transactions saved from mainnet, the builder |
 
@@ -58,6 +59,17 @@ pays `vault x burned / circulating`, in order, one payout per Zcash block.
 
 This part is custody: every coin wallet and every vault derive from one secret held by the server
 (`lib/pad-keys.mjs`). It is not audited. Without that secret the launchpad stays closed and only reads.
+
+## For agents
+
+`lib/mcp.mjs` offers the API as Model Context Protocol tools at `POST /mcp`: stateless HTTP, one JSON-RPC
+message in, one JSON answer out, no key and no session. Sixteen tools. Eleven only read: the protocol's state, the
+Zcash tip, a transaction's verification, an address, a route's price, the launchpad, its coins and their vaults.
+Four prepare a move (a launch, a fresh launch transaction, a trade, a burn) and return a Solana transaction for the
+agent's own wallet to sign. One relays a transaction that is already signed. No tool signs for the agent, and each
+tool runs a route of the API through the same checks and the same budgets as any other request.
+
+    claude mcp add --transport http nu8 https://<the site>/api/mcp
 
 ## Checked against
 

@@ -242,5 +242,12 @@ nav ul a.on{color:var(--gold)}
 nav ul a.hot{color:var(--gold)}
 .soon{color:var(--gold)}
 .padhome .cta{margin-bottom:0}
+.mcpadd{display:flex;flex-direction:column;gap:6px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.mcpadd small{font:400 11px var(--mono);color:var(--dim)}
+.mcpadd .cp{text-align:left;min-height:32px;color:var(--gold);border-bottom:0}
+.mcpadd .cp:hover{color:var(--ink)}
+#agbox .pick .grow{flex:1 1 220px}#agbox select{width:100%}#agbox .log pre{max-height:269px}
 @media (min-width:981px){.launch{grid-template-columns:minmax(0,600px) minmax(0,1fr)}}
 .drop{min-width:0}.drop span{min-width:0;overflow-wrap:anywhere}
+/* between the phone layout and a wide screen the bar is tight: closer links, the contract box keeps its badge only */
+@media (min-width:981px) and (max-width:1120px){nav ul{gap:18px}nav .ca span{display:none}}

@@ -23,6 +23,7 @@
   <a class="brand" href="#top"><b>nu8</b><span> protocol</span></a>
   <ul>
     <li><a href="pad.html" class="hot">launchpad</a></li>
+    <li><a href="#agents">agents</a></li>
     <li><a href="#verify">verify</a></li>
     <li><a href="#move">move</a></li>
     <li><a href="#vault">vault</a></li>
@@ -79,7 +80,7 @@
 
 <section id="launchpad" class="padhome" aria-labelledby="pad-h">
   <div>
-    <h2 id="pad-h"><span class="new">new</span>Launchpad: a coin's fees become ZEC behind Bonsai</h2>
+    <h2 id="pad-h">Launchpad: a coin's fees become ZEC behind Bonsai</h2>
     <p class="tx">Launch a coin on Raydium LaunchLab, funded in SOL or in native ZEC. Each trade pays a fee to the coin's own wallet; it is claimed, turned into ZEC, and this engine writes the NU8 transaction that locks it in the coin's vault behind a Bonsai signature. Burn the coin and your share of the vault is paid to your Zcash address.</p>
     <p class="tx dim">Unlike the move below, the launchpad is custody: this server holds each coin's wallet and vault. Not audited.</p>
     <div class="cta"><a class="btn p" href="pad.html#/launch">launch a coin</a><a class="btn" href="pad.html">see the coins</a><a class="btn" href="pad.html#/how">how it works</a></div>
@@ -91,6 +92,24 @@
     <div class="kv"><span>fee per trade to the coin</span><b id="pd-fee">–</b></div>
     <div class="kv"><span>coin's fees: vault · launcher</span><b id="pd-split">–</b></div>
     <div class="kv"><span>$NU8 vault</span><b id="pd-nu8">–</b></div>
+  </div>
+</section>
+
+<section id="agents" class="padhome" aria-labelledby="ag-h">
+  <div>
+    <h2 id="ag-h"><span class="new">new</span>Agents: the protocol and the launchpad as MCP tools</h2>
+    <p class="tx">An AI agent connects to one address and gets <span id="ag-n">sixteen</span> tools. It reads the coins and their ZEC vaults, verifies a NU8 transaction, prices a route from Solana to Zcash, and prepares a launch, a trade or a burn. No key, no account.</p>
+    <p class="tx dim">A tool never signs for the agent: the ones named <code>prepare_…</code> return a Solana transaction, and nothing moves until the agent's own wallet signs it. The launchpad stays custody. Not audited.</p>
+    <div class="mcpadd"><small>add it to an agent</small><button class="cp" id="ag-cmd" type="button" title="Copy the command"></button></div>
+    <div class="mcpadd"><small>endpoint</small><button class="cp" id="ag-url" type="button" title="Copy the address"></button></div>
+  </div>
+  <div class="term" id="agbox">
+    <div class="h"><span>call a tool · the real endpoint answers</span><span id="ag-pill" class="pill">reading…</span></div>
+    <form class="pick" id="agf">
+      <label class="grow">tool <select id="ag-tool"></select></label>
+      <button class="btn p" id="ag-run">call it</button>
+    </form>
+    <div class="log" id="ag-log" aria-live="polite"><div><span class="o">&gt;</span> press <b>call it</b>: this page sends the same JSON-RPC message an agent sends, and shows the answer.</div></div>
   </div>
 </section>
 
@@ -179,7 +198,7 @@
 </section>
 
 <section id="docs" aria-labelledby="docs-h">
-  <div class="sh"><h2 id="docs-h">For builders and agents</h2><span class="src">no key · no account · <a id="l-open" target="_blank" rel="noopener">openapi</a></span></div>
+  <div class="sh"><h2 id="docs-h">For builders</h2><span class="src">no key · no account · <a id="l-open" target="_blank" rel="noopener">openapi</a></span></div>
   <div class="docs">
     <div>
       <h3>Verify a transaction</h3>
