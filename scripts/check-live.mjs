@@ -97,6 +97,17 @@ await step("launchpad", async () => {
   const tok = (await get(api + "/v1/pad/coin?id=nu8")).json;
   ok("the $NU8 vault is a Bonsai address read on Zcash", tok.vault && /^tu1/.test(tok.vault.address) && tok.vault.heldZat !== undefined, tok.vault && tok.vault.address.slice(0, 14));
 });
+await step("api page", async () => {
+  const p = await get(site + "/docs");
+  ok("the API page answers", p.status === 200 && p.text.includes("One API for Zcash NU8") && !p.text.includes("%%"));
+  const js = await get(site + "/docs.js");
+  ok("its console script is there", js.status === 200 && js.text.includes("/v1/pad/vault?id=nu8"));
+  // every route the page documents exists on the API
+  const listed = [...js.text.matchAll(/\["(GET|POST)", "(\/[a-z0-9/.]+)", "/g)].map((m) => m[1] + " " + m[2]);
+  const real = new Set((await get(api + "/")).json.routes);
+  const missing = listed.filter((r) => !real.has(r));
+  ok("every documented route exists", listed.length > 25 && !missing.length, listed.length + " routes" + (missing.length ? ", missing " + missing.join(", ") : ""));
+});
 await step("agents", async () => {
   const rpc = async (method, params, id = 1) => (await post(api + "/mcp", { jsonrpc: "2.0", id, method, params }));
   const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check-live", version: "1" } });

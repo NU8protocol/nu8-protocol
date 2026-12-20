@@ -31,8 +31,13 @@ writeFileSync(join(out, "public", "index.html"), page);
 let padPage = readFileSync(join(src, "site", "pad.html"), "utf8").replaceAll("%%ORIGIN%%", site).replaceAll('href="index.html"', 'href="./"');
 padPage = padPage.replace('<script type="module" src="pad.js"></script>', "<script>window.NU8_LINKS=" + JSON.stringify({ x: links.x || "", github: links.github || "", ca: links.ca || "" }).replace(/</g, "\\u003c") + '</script>\n<script type="module" src="pad.js?' + stamp + '"></script>').replace('href="style.css"', 'href="style.css?' + stamp + '"');
 writeFileSync(join(out, "public", "pad.html"), padPage);
-writeFileSync(join(out, "public", "index.html"), page.replaceAll('href="pad.html', 'href="pad'));
-for (const f of ["style.css", "tree.js", "app.js", "pad.js"]) copyFileSync(join(src, "site", f), join(out, "public", f));
+// the API page
+let docsPage = readFileSync(join(src, "site", "docs.html"), "utf8").replaceAll("%%ORIGIN%%", site).replaceAll('href="index.html', 'href="./').replaceAll('href="pad.html', 'href="pad').replaceAll('href="docs.html', 'href="docs');
+docsPage = docsPage.replace('<script type="module" src="docs.js"></script>', "<script>window.NU8_LINKS=" + JSON.stringify({ x: links.x || "", github: links.github || "", ca: links.ca || "" }).replace(/</g, "\\u003c") + '</script>\n<script type="module" src="docs.js?' + stamp + '"></script>').replace('href="style.css"', 'href="style.css?' + stamp + '"');
+writeFileSync(join(out, "public", "docs.html"), docsPage);
+writeFileSync(join(out, "public", "pad.html"), padPage.replaceAll('href="docs.html', 'href="docs'));
+writeFileSync(join(out, "public", "index.html"), page.replaceAll('href="pad.html', 'href="pad').replaceAll('href="docs.html', 'href="docs'));
+for (const f of ["style.css", "tree.js", "app.js", "pad.js", "docs.js"]) copyFileSync(join(src, "site", f), join(out, "public", f));
 for (const a of readdirSync(join(src, "site", "assets"))) if (statSync(join(src, "site", "assets", a)).isFile()) copyFileSync(join(src, "site", "assets", a), join(out, "public", "assets", a));
 writeFileSync(join(out, "public", "robots.txt"), ["User-agent: *", "Allow: /", ""].join("\n"));
 writeFileSync(join(out, "public", "llms.txt"), readFileSync(join(src, "site", "llms.txt"), "utf8").replaceAll("%%ORIGIN%%", site).replaceAll("%%X%%", links.x || "none yet").replaceAll("%%GITHUB%%", links.github || site + "/source/").replaceAll("%%CA%%", links.ca || "not launched"));
@@ -86,6 +91,7 @@ const files = [
   ["lib/mcp.mjs", "mcp.mjs", "The API as Model Context Protocol tools, for agents"],
   ["test/mcp.test.mjs", "mcp.test.mjs", "The agents' door: its tests"],
   ["site/pad.js", "site-pad.js", "The launchpad page's script"],
+  ["site/docs.js", "site-docs.js", "The API page: its routes and its console"],
   ["test/pad.test.mjs", "pad.test.mjs", "The launchpad's tests"],
   ["api/index.mjs", "api-index.mjs", "The hosted function"],
   ["site/app.js", "site-app.js", "The page's script: verifier, vault, move"],
