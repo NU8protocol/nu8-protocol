@@ -48,6 +48,7 @@
     <div class="kv"><span>state</span><b id="a-state">reading…</b></div>
     <div class="kv"><span>routes</span><b id="a-count">–</b></div>
     <div class="kv"><span>machine-readable</span><b><a id="a-open" target="_blank" rel="noopener">openapi.json</a></b></div>
+    <div class="kv"><span>rpc</span><b><button class="cp" id="a-rpc" type="button" title="Copy"></button></b></div>
     <div class="kv"><span>for agents</span><b><a href="index.html#agents">MCP endpoint</a></b></div>
   </div>
 </header>
@@ -61,6 +62,18 @@
       <button class="btn p" id="t-run">send it</button>
     </form>
     <div class="log" id="t-log" aria-live="polite"><div><span class="o">&gt;</span> pick a request and press <b>send it</b>: the command, the status, the time and the answer appear here.</div></div>
+  </div>
+</section>
+
+<section id="rpc" aria-labelledby="rpc-h">
+  <div class="sh"><h2 id="rpc-h">RPC</h2><span class="src">JSON-RPC 2.0 · one address · no key</span></div>
+  <div class="grp first">
+    <div class="gh">
+      <h3>Zcash NU8 over JSON-RPC</h3>
+      <p>The method names of a Zcash node to read the chain and relay a signed transaction, and this engine's own methods for Bonsai signatures and NU8 addresses. Batches of up to ten. Add <code>?network=testnet</code> for testnet.</p>
+      <p>Chain reads are answered from public Zcash sources and kept a few seconds: there is no node of our own behind this address.</p>
+    </div>
+    <div><pre class="code" id="c-rpc"></pre><div class="routes one rpcm" id="rpcm"></div></div>
   </div>
 </section>
 

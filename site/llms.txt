@@ -44,6 +44,16 @@ GET  /api/v1/proof           transactions written by this engine
 GET  /api/v1/spec            the NU8 and Bonsai numbers implemented
 GET  /api/v1/openapi.json    machine-readable list
 
+## RPC (JSON-RPC 2.0 on Zcash NU8)
+
+Endpoint: POST %%ORIGIN%%/api/rpc   (one message or a batch of up to ten, no key; add ?network=testnet for testnet)
+Described in plain JSON at GET %%ORIGIN%%/api/v1/rpc
+A Zcash node's method names: getblockchaininfo, getblockcount, getbestblockhash, getblockhash, getblock (verbosity 1),
+getblockheader, getrawtransaction, getrawmempool, getaddressbalance, getaddressutxos, sendrawtransaction.
+The engine's own: nu8_verifytransaction, nu8_decodeaddress, nu8_getcoins, nu8_estimatefee, nu8_getnetwork, nu8_getspec.
+sendrawtransaction carries version 7 transactions only, after the engine has verified every signature itself.
+Chain reads are answered from public Zcash sources and kept a few seconds: there is no node of our own behind it.
+
 ## For agents (Model Context Protocol)
 
 Endpoint: POST %%ORIGIN%%/api/mcp   (streamable HTTP, stateless, JSON answers, no key, no session)

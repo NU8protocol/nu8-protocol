@@ -258,6 +258,10 @@ nav ul a.hot{color:var(--gold)}
 .grp .gh p{color:var(--dim);font-size:14px;line-height:1.5;margin-top:8px}
 .routes.one{grid-template-columns:1fr;margin-top:0}
 .routes.one div:first-child{border-top:0;padding-top:0}
+.grp.first{border-top:0;padding-top:0}.grp .gh p+p{margin-top:12px}.grp .gh code{font:400 12px var(--mono);color:var(--ink);white-space:nowrap}
+#c-rpc{margin:0 0 22px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rpcm div{grid-template-columns:56px minmax(0,300px) 1fr}.rpcm div b .pa{font:400 11.5px var(--mono);color:var(--dim)}
+@media (max-width:860px){.rpcm div{grid-template-columns:48px 1fr}}
 #trybox .pick .grow{flex:1 1 320px}#trybox select{width:100%}
 #trybox .log{min-height:150px}
 #trybox .log pre{max-height:346px}

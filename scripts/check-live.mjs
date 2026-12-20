@@ -125,6 +125,24 @@ await step("agents", async () => {
   const g = await get(api + "/mcp");
   ok("GET on the endpoint is 405 and says how to use it", g.status === 405 && /POST/.test(g.json.message));
 });
+await step("rpc", async () => {
+  const call = async (method, params, q = "") => (await post(api + "/rpc" + q, { jsonrpc: "2.0", id: 7, method, params }));
+  const count = await call("getblockcount", []);
+  ok("the RPC answers getblockcount", count.status === 200 && count.json.id === 7 && count.json.result > 3_685_000, "height " + count.json.result);
+  const act = (await call("getblock", [3685000])).json.result;
+  ok("getblock reads the block where NU8 activated", act && act.height === 3685000 && /^[0-9a-f]{64}$/.test(act.hash) && act.tx.length > 0, act && act.tx.length + " transactions");
+  const raw = (await call("getrawtransaction", [SAMPLE])).json.result;
+  ok("getrawtransaction returns the mainnet sample's bytes", typeof raw === "string" && raw.startsWith("07000080"), raw && raw.length / 2 + " bytes");
+  const v = (await call("nu8_verifytransaction", [SAMPLE])).json.result;
+  ok("nu8_verifytransaction checks its five Bonsai signatures", v && v.signatures.allValid === true && v.bonsai.inputs === 5);
+  const batch = (await post(api + "/rpc", [{ jsonrpc: "2.0", id: 1, method: "getbestblockhash" }, { jsonrpc: "2.0", id: 2, method: "nu8_estimatefee", params: [{ legacyInputs: 1, bonsaiOutputs: 1 }] }])).json;
+  ok("a batch gets one answer per call", Array.isArray(batch) && batch.length === 2 && /^[0-9a-f]{64}$/.test(batch[0].result) && batch[1].result.feeZat === "2000");
+  ok("testnet answers on the same address", (await call("getblockcount", [], "?network=testnet")).json.result > 4_726_000);
+  ok("the relay refuses bytes that are not a NU8 transaction", (await call("sendrawtransaction", ["00".repeat(80)])).json.error.code === -22);
+  ok("an unknown method is a JSON-RPC error", (await call("stop")).json.error.code === -32601);
+  const about = (await get(api + "/v1/rpc")).json;
+  ok("health and /v1/rpc say the same", about.endpoint === api + "/rpc" && health.rpc && health.rpc.endpoint === about.endpoint && health.rpc.methods === about.methods.length && health.rpc.runsItsOwnNode === false, about.methods.length + " methods");
+});
 await step("relay", async () => {
   ok("the relay refuses bytes that are not a transaction", (await post(api + "/v1/broadcast", { hex: "00".repeat(80) })).status === 400);
   // a real transaction with one bit of a signature flipped must never be relayed

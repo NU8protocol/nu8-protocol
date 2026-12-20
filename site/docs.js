@@ -45,6 +45,10 @@ const GROUPS = [
     ["POST", "/v1/pad/burn/submit", "The burn's signature; the payout follows on Zcash. signature."],
     ["GET", "/v1/pad/burn", "Where a burn and its payout are. signature."],
   ]],
+  ["RPC", "The same chain through JSON-RPC: a Zcash node's method names, and this engine's NU8 methods.", [
+    ["POST", "/rpc", "JSON-RPC 2.0, one message or a batch of ten. getblock, getrawtransaction, sendrawtransaction, nu8_verifytransaction and more. network=testnet."],
+    ["GET", "/v1/rpc", "That endpoint and each of its methods, described in plain JSON."],
+  ]],
   ["Agents and machines", "The same engine for an AI agent, and the list of routes for a program.", [
     ["POST", "/mcp", "Model Context Protocol: one JSON-RPC message per call, sixteen tools, none signs for the agent."],
     ["GET", "/v1/mcp", "That endpoint and its tools, described in plain JSON."],
@@ -66,6 +70,10 @@ const TRY = [
   ["Price a launch with a 1% first buy", "GET", "/v1/pad/quote?percent=1"],
   ["Transactions this engine wrote", "GET", "/v1/proof"],
   ["An agent asks for its tools (MCP)", "POST", "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" }],
+  ["RPC: the Zcash block height", "POST", "/rpc", { jsonrpc: "2.0", id: 1, method: "getblockcount", params: [] }],
+  ["RPC: the block where NU8 activated", "POST", "/rpc", { jsonrpc: "2.0", id: 1, method: "getblock", params: [3685000] }],
+  ["RPC: verify five Bonsai signatures", "POST", "/rpc", { jsonrpc: "2.0", id: 1, method: "nu8_verifytransaction", params: [SAMPLE] }],
+  ["RPC: a batch of three calls", "POST", "/rpc", [{ jsonrpc: "2.0", id: 1, method: "getblockcount" }, { jsonrpc: "2.0", id: 2, method: "getbestblockhash" }, { jsonrpc: "2.0", id: 3, method: "nu8_estimatefee", params: [{ legacyInputs: 1, bonsaiOutputs: 1 }] }]],
   ["A refusal: a transaction id that is not one", "GET", "/v1/tx?txid=not-a-transaction"],
 ];
 
@@ -102,9 +110,14 @@ function paint() {
   $("c-verify").textContent = 'const r = await fetch(\n  "' + API + '/v1/tx?txid=" + txid);\nconst tx = await r.json();\n\ntx.nu8                       // true: a version 7 transaction\ntx.recomputed.txidMatches    // the id, recomputed from the bytes\ntx.signatures.allValid       // every ECDSA and Bonsai signature\ntx.bonsai                    // { inputs, outputs, flow }';
   $("c-launch").textContent = 'const r = await fetch("' + API + '/v1/pad/coins", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({\n    name: "Nightjar", symbol: "NJAR",\n    image: "data:image/png;base64,…",\n    payWith: "wallet",\n    payer: wallet, devSolAddress: wallet,\n    devZecAddress: "t1… or tu1…"   // 20% of the fees, in ZEC\n  })\n});\nconst { coinId, mint, vault, launch } = await r.json();\n// launch.transaction: sign it with the wallet, send it.\n// The coin\'s fees then go to `vault`, a tu1 address on Zcash.';
   $("c-error").textContent = 'HTTP 400\n{\n  "error": "bad-txid",\n  "message": "Give a transaction id: 64 hexadecimal characters."\n}\n\n400 bad input · 404 not found · 409 would fail on chain\n413 body over 800,000 bytes · 429 slow-down · 503 not open';
-  const L = [["reads (every GET)", "90"], ["route quotes", "20"], ["routes opened", "5"], ["Zcash transactions relayed", "6"], ["Solana transactions relayed", "6"], ["coins created", "4"], ["trades and launches built", "20"], ["burns built or submitted", "12"], ["MCP messages", "60"]];
+  const L = [["reads (every GET)", "90"], ["route quotes", "20"], ["routes opened", "5"], ["Zcash transactions relayed", "6"], ["Solana transactions relayed", "6"], ["coins created", "4"], ["trades and launches built", "20"], ["burns built or submitted", "12"], ["MCP messages", "60"], ["RPC calls", "120"]];
   $("limits").innerHTML = L.map(([k, v]) => '<div class="kv"><span>' + esc(k) + "</span><b>" + v + " per minute</b></div>").join("");
-  $("notthere").innerHTML = ["No stream and no webhook: ask again to see a change.", "No shielded transaction is written by this engine. The shielded route is paid by the bridge.", "No trading through the API once a coin has left its curve.", "No signing for you. Every route that moves funds returns a transaction for your own wallet.", "The launchpad is custody: the server holds each coin's wallet and vault. Not audited."].map((t) => "<li>" + esc(t) + "</li>").join("");
+  $("notthere").innerHTML = ["No stream and no webhook: ask again to see a change.", "No shielded transaction is written by this engine. The shielded route is paid by the bridge.", "No trading through the API once a coin has left its curve.", "No Zcash node of our own behind the RPC: chain reads come from public Zcash sources and are kept a few seconds.", "No signing for you. Every route that moves funds returns a transaction for your own wallet.", "The launchpad is custody: the server holds each coin's wallet and vault. Not audited."].map((t) => "<li>" + esc(t) + "</li>").join("");
+  copies($("a-rpc"), API + "/rpc");
+  $("c-rpc").textContent = 'curl -X POST "' + API + '/rpc" \\\n  -H "content-type: application/json" \\\n  -d \'{"jsonrpc":"2.0","id":1,"method":"getblockcount","params":[]}\'';
+  fetch(API + "/v1/rpc").then((r) => r.json()).then((d) => {
+    $("rpcm").innerHTML = d.methods.filter((m) => m.group !== "meta").map((m) => "<div><i>" + esc(m.group) + "</i><b>" + esc(m.name) + (m.params ? ' <span class="pa">' + esc(m.params) + "</span>" : "") + "</b><span>" + esc(m.summary) + "</span></div>").join("");
+  }).catch(() => { $("rpcm").textContent = "The method list could not be read just now."; });
   if (LINKS.x) { $("x").href = LINKS.x; $("x").target = "_blank"; $("x").rel = "noopener"; }
   if (LINKS.github) { $("gh").href = LINKS.github; $("gh").target = "_blank"; $("gh").rel = "noopener"; }
   if (LINKS.ca) { const b = $("ca"); b.hidden = false; b.querySelector("span").textContent = short(LINKS.ca, 4); b.onclick = () => navigator.clipboard.writeText(LINKS.ca).then(() => { b.querySelector("span").textContent = "copied"; setTimeout(() => { b.querySelector("span").textContent = short(LINKS.ca, 4); }, 1200); }); }

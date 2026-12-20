@@ -21,6 +21,7 @@ Bonsai outputs NU8 introduced, and a route that funds them from a Solana wallet.
 | `lib/bridge.mjs` | From Solana to native ZEC through NEAR Intents |
 | `lib/app.mjs` | The API |
 | `lib/mcp.mjs` | The same API as Model Context Protocol tools, for agents (`POST /mcp`) |
+| `lib/rpc.mjs` | Zcash NU8 over JSON-RPC: a node's method names and the engine's own (`POST /rpc`) |
 | `site/` | The page: verifier, vault, move, docs |
 | `test/` | Official vectors, transactions saved from mainnet, the builder |
 
@@ -70,6 +71,21 @@ agent's own wallet to sign. One relays a transaction that is already signed. No 
 tool runs a route of the API through the same checks and the same budgets as any other request.
 
     claude mcp add --transport http nu8 https://<the site>/api/mcp
+
+## RPC
+
+`lib/rpc.mjs` answers JSON-RPC 2.0 at `POST /rpc`, one message or a batch of up to ten, without a key. It takes
+the method names of a Zcash node for reading the chain (`getblockchaininfo`, `getblockcount`, `getblock`,
+`getrawtransaction`, `getrawmempool`, `getaddressutxos` and others) and for relaying a signed transaction
+(`sendrawtransaction`, which only carries version 7 transactions whose every signature the engine has verified).
+It adds the engine's own methods for what NU8 brought: `nu8_verifytransaction`, `nu8_decodeaddress`,
+`nu8_getcoins`, `nu8_estimatefee`, `nu8_getnetwork`, `nu8_getspec`. `GET /v1/rpc` lists every method.
+
+Chain reads are answered from public Zcash sources (`lib/chain.mjs`) and kept a few seconds. There is no node of
+our own behind this address, and `getblock` serves verbosity 1 only.
+
+    curl -X POST https://<the site>/api/rpc -H "content-type: application/json" \
+      -d '{"jsonrpc":"2.0","id":1,"method":"getblockcount","params":[]}'
 
 ## Checked against
 

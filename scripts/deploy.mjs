@@ -90,6 +90,8 @@ const files = [
   ["lib/pad-routes.mjs", "pad-routes.mjs", "The launchpad's routes"],
   ["lib/mcp.mjs", "mcp.mjs", "The API as Model Context Protocol tools, for agents"],
   ["test/mcp.test.mjs", "mcp.test.mjs", "The agents' door: its tests"],
+  ["lib/rpc.mjs", "rpc.mjs", "Zcash NU8 over JSON-RPC"],
+  ["test/rpc.test.mjs", "rpc.test.mjs", "The JSON-RPC door: its tests"],
   ["site/pad.js", "site-pad.js", "The launchpad page's script"],
   ["site/docs.js", "site-docs.js", "The API page: its routes and its console"],
   ["test/pad.test.mjs", "pad.test.mjs", "The launchpad's tests"],
