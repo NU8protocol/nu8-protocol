@@ -5,7 +5,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { hex, unhex } from "../core/bytes.mjs";
 import { decode, encode, txid, authDigest, signatureDigest } from "../core/v7.mjs";
 import { checkSignatures, checkBalance } from "../core/check.mjs";
-import { verify, sign, generate, PARAMETER_BLOCK } from "../core/bonsai.mjs";
+import { verify, sign, generate, usePlainHashing, PARAMETER_BLOCK } from "../core/bonsai.mjs";
+import { blake2s } from "@noble/hashes/blake2s";
+import { start, compress } from "../core/blake2s.mjs";
 import { readAddress, bonsaiAddress, transparentAddress, unifiedAddress } from "../core/address.mjs";
 import { shieldedDestination } from "../lib/bridge.mjs";
 import { bonsaiSecret, bonsaiKey, transitKey, newWords, wordsAreValid, seedFromWords } from "../core/keys.mjs";
@@ -26,14 +28,52 @@ test("Bonsai: the reference known-answer tests", () => {
     const message = unhex(c.message), context = unhex(c.context);
     assert.equal(verify(unhex(c.public_key), message, unhex(c.signature), context), c.valid, c.name);
     // regular keys: the signature made here must be byte for byte the reference's
-    if (c.valid && c.mode === "regular" && !c.name.startsWith("second-counter") && signed < 4) {
+    if (c.valid && c.mode === "regular" && !c.name.startsWith("second-counter")) {
       const out = sign(unhex(c.secret), unhex(c.pk_seed), message, context);
       assert.equal(hex(out.publicKey), c.public_key, c.name);
       assert.equal(hex(out.signature), c.signature, c.name);
       signed++;
     }
   }
-  assert.equal(signed, 4);
+  assert.ok(signed >= 4, "signed " + signed);
+});
+
+test("BLAKE2s: the compression written out here gives the library's digests", () => {
+  const digest = (data, personalization) => {
+    const h = start(32, personalization), block = new Uint8Array(64), words = new Int32Array(block.buffer);
+    let at = 0;
+    while (data.length - at > 64) { block.set(data.subarray(at, at + 64)); at += 64; compress(h, words, at, false, h); }
+    block.fill(0); block.set(data.subarray(at)); compress(h, words, data.length, true, h);
+    return hex(new Uint8Array(h.buffer));
+  };
+  const tag = Uint8Array.from("ZPQWOTv1", (c) => c.charCodeAt(0));
+  for (let length = 0; length <= 200; length++) {
+    const data = Uint8Array.from({ length }, (_, i) => (i * 37 + length * 11 + 5) & 255);
+    assert.equal(digest(data, null), hex(blake2s(data, { dkLen: 32 })), "length " + length);
+    assert.equal(digest(data, tag), hex(blake2s(data, { dkLen: 32, personalization: tag })), "personalized, length " + length);
+  }
+});
+
+test("Bonsai: the fast hashing and the plain one make the same key and the same signature", () => {
+  const kat = J("bonsai-kat.json");
+  try {
+    for (let n = 0; n < 3; n++) {
+      const secret = new Uint8Array(40).map((_, i) => (i * 7 + n * 31 + 3) & 255), publicSeed = new Uint8Array(20).map((_, i) => (i * 13 + n) & 255);
+      const message = new Uint8Array(32).map((_, i) => (i + n * 5) & 255), context = Uint8Array.from({ length: n }, () => 66);
+      usePlainHashing(false);
+      const fastKey = generate(secret, publicSeed), fast = sign(secret, publicSeed, message, context, fastKey.topLeaves);
+      usePlainHashing(true);
+      const plainKey = generate(secret, publicSeed), plain = sign(secret, publicSeed, message, context);
+      assert.equal(hex(fastKey.publicKey), hex(plainKey.publicKey));
+      assert.equal(hex(fast.signature), hex(plain.signature));
+      assert.equal(fast.position, plain.position);
+      assert.ok(verify(plainKey.publicKey, message, fast.signature, context));
+      usePlainHashing(false);
+      assert.ok(verify(fastKey.publicKey, message, plain.signature, context));
+    }
+    usePlainHashing(true);
+    for (const c of kat.cases) assert.equal(verify(unhex(c.public_key), unhex(c.message), unhex(c.signature), unhex(c.context)), c.valid, "plain: " + c.name);
+  } finally { usePlainHashing(false); }
 });
 
 test("Bonsai: a signature made here verifies, and a changed message does not", () => {

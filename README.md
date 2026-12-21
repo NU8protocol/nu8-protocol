@@ -87,6 +87,23 @@ our own behind this address, and `getblock` serves verbosity 1 only.
     curl -X POST https://<the site>/api/rpc -H "content-type: application/json" \
       -d '{"jsonrpc":"2.0","id":1,"method":"getblockcount","params":[]}'
 
+## Speed
+
+A Bonsai signature is hash chains: about three hundred thousand hashes to make a key, as many to sign. Each
+one is a single BLAKE2s compression that starts from the same state, so `core/blake2s.mjs` writes that
+compression out and `core/bonsai.mjs` runs every node on one reused block, with no allocation per step.
+
+`node scripts/bench.mjs` times both ways on your machine, the fast one the engine runs and the plain one
+that calls the hash library once per node. On the machine this was written on, in Node:
+
+    making a key     616 ms  ->  31 ms
+    one signature    537 ms  ->  30 ms
+    one verification 1.97 ms ->  0.17 ms
+
+In Chrome the sample on the home page ("Sign one here") went from about 1.2 seconds for the key and 1 second
+for the signature to about 35 milliseconds each. The bytes did not change: the tests sign with both and
+compare, and the fast one reproduces the reference signatures of the published vectors.
+
 ## Checked against
 
 - The reference Bonsai known-answer tests: 33 of 33, and signatures made here are byte for byte the reference's.
