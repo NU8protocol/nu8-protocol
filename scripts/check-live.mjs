@@ -93,6 +93,12 @@ await step("launchpad", async () => {
   const q = (await get(api + "/v1/pad/quote?percent=1")).json;
   ok("a first buy is priced on mainnet", Number(q.requiredSol) > 0.03 && q.coins > 9_000_000, q.requiredSol + " SOL for 1%");
   ok("a launch with no image is refused", (await post(api + "/v1/pad/coins", { name: "Check", symbol: "CHK", devSolAddress: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" })).status === 400);
+  // a launch paid in native Bitcoin: priced for real at the route, nothing opened
+  const qb = (await get(api + "/v1/pad/quote?sol=0&payWith=btc")).json;
+  ok("a launch is priced in native BTC", qb.bitcoin && Number(qb.bitcoin.sats) > 500 && Number(qb.requiredSol) >= qb.bitcoin.floorSol && qb.bitcoin.firstBuyRaised === true, qb.bitcoin && qb.bitcoin.btc + " BTC for " + qb.requiredSol + " SOL, floor " + qb.bitcoin.floorSol);
+  ok("the rules list Bitcoin among the ways to pay", p.rules.launch && p.rules.launch.payWith.includes("btc"));
+  const noBtc = await post(api + "/v1/pad/coins", { name: "Check", symbol: "CHK", devSolAddress: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", payWith: "btc", refundBtcAddress: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdx" });
+  ok("a BTC launch with a mistyped Bitcoin address is refused", noBtc.status === 400 && noBtc.json.error === "bad-address");
   ok("a launch from a wallet with no address is refused", (await post(api + "/v1/pad/launch/build", { id: "zzzzzzzzzzzz" })).status === 404);
   const tok = (await get(api + "/v1/pad/coin?id=nu8")).json;
   ok("the $NU8 vault is a Bonsai address read on Zcash", tok.vault && /^tu1/.test(tok.vault.address) && tok.vault.heldZat !== undefined, tok.vault && tok.vault.address.slice(0, 14));

@@ -69,12 +69,13 @@ that is already signed, for real: send_signed_transaction. No tool signs for the
 
 A coin launched here goes live on Raydium LaunchLab from a wallet made for it alone. Its trading fees are claimed,
 turned into native ZEC and locked in the coin's own vault on Zcash, a Bonsai output written by this engine. Burning
-the coin pays the burner's share of the vault to a Zcash address. Read /api/v1/pad first: it says whether the
-launchpad is open.
+the coin pays the burner's share of the vault to a Zcash address. A launch is paid from a Solana wallet in one signature, or by a
+deposit in SOL, in native ZEC or in native BTC (Bitcoin has a floor set by the route, given by the quote).
+Read /api/v1/pad first: it says whether the launchpad is open.
 
 GET  /api/v1/pad             open or not, fees, rules
-GET  /api/v1/pad/quote       price a first buy and the deposit a launch needs {percent | sol}
-POST /api/v1/pad/coins       create a coin {name, symbol, image, devBuyPercent | devBuySol, devSolAddress, devZecAddress, payWith: wallet | sol | zec, payer}
+GET  /api/v1/pad/quote       price a first buy and the deposit a launch needs {percent | sol, payWith: btc for the price in native BTC}
+POST /api/v1/pad/coins       create a coin {name, symbol, image, devBuyPercent | devBuySol, devSolAddress, devZecAddress, payWith: wallet | sol | zec | btc, payer, refundZecAddress, refundBtcAddress}
 POST /api/v1/pad/launch/build a fresh launch transaction for payWith "wallet": the payer signs once, no deposit {id, payer}
 GET  /api/v1/pad/coins       coins launched here {sort: new | mcap}
 GET  /api/v1/pad/coin        one coin: status, market, vault, fees, burns {id}

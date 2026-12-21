@@ -89,6 +89,7 @@ const files = [
   ["lib/pad-solana.mjs", "pad-solana.mjs", "The launchpad on Raydium LaunchLab"],
   ["lib/pad-vault.mjs", "pad-vault.mjs", "A coin's Bonsai vault: moves in, payouts"],
   ["lib/pad-keys.mjs", "pad-keys.mjs", "How each coin's wallet and vault derive from one secret"],
+  ["lib/btc-address.mjs", "btc-address.mjs", "Reads a Bitcoin address, for the refund of a launch paid in BTC"],
   ["lib/pad-store.mjs", "pad-store.mjs", "Where the launchpad keeps its records"],
   ["lib/pad-routes.mjs", "pad-routes.mjs", "The launchpad's routes"],
   ["lib/mcp.mjs", "mcp.mjs", "The API as Model Context Protocol tools, for agents"],

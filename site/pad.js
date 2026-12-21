@@ -135,9 +135,10 @@ async function quoteBuy() {
   const turn = ++quoteTurn, v = $("lbuy").value.trim().replace(",", "."), box = $("lquote");
   if (!/^\d*\.?\d*$/.test(v) || v === "" || v === ".") { box.innerHTML = bad("Give a number, or 0 for no first buy."); return null; }
   try {
-    const q = await ask("/v1/pad/quote?" + ($("lbuyin").value === "percent" ? "percent=" : "sol=") + encodeURIComponent(v));
+    const pay = $("lpay").value, q = await ask("/v1/pad/quote?" + ($("lbuyin").value === "percent" ? "percent=" : "sol=") + encodeURIComponent(v) + (pay === "btc" ? "&payWith=btc" : ""));
     if (turn !== quoteTurn) return null;
-    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · " + ($("lpay").value === "wallet" ? "plus about 0.022 SOL of accounts and network fees, all in one signature" : "launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + q.requiredSol + " SOL</b>");
+    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · " + ($("lpay").value === "wallet" ? "plus about 0.022 SOL of accounts and network fees, all in one signature" : "launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + (q.bitcoin ? esc(q.bitcoin.btc) + " BTC</b> (" + num(q.bitcoin.sats) + " sats, worth " + q.requiredSol + " SOL)" : q.requiredSol + " SOL</b>"))
+      + (q.bitcoin && q.bitcoin.firstBuyRaised ? '<br><span class="o">The Bitcoin route carries at least ' + q.bitcoin.floorSol + " SOL, so your first buy is raised to reach it. You receive its coins.</span>" : "");
     $("k-cost").textContent = num(q.launchCostSol, 4) + " SOL";
     return q;
   } catch (e) { if (turn === quoteTurn) box.innerHTML = bad(e.message); return null; }
@@ -146,9 +147,9 @@ let quoteWait; const quoteSoon = () => { clearTimeout(quoteWait); quoteWait = se
 $("lbuy").oninput = quoteSoon; $("lbuyin").onchange = quoteBuy;
 function payChoice() {
   const v = $("lpay").value;
-  $("lrefl").hidden = v !== "zec";
+  $("lrefl").hidden = v !== "zec"; $("lrefbl").hidden = v !== "btc";
   $("l2go").textContent = v === "wallet" ? "launch from my wallet" : "create and get the deposit address";
-  $("lpayhelp").textContent = v === "wallet" ? "Your wallet signs one transaction that creates the coin and makes your first buy, if you chose one. Without a first buy it costs about 0.022 SOL in accounts and network fees." : v === "sol" ? "You get the address of the coin's own wallet. Send the amount from anywhere, and the coin goes live when it lands." : "You get a Zcash address. The ZEC is swapped and arrives as SOL in the coin's wallet in a few minutes.";
+  $("lpayhelp").textContent = v === "wallet" ? "Your wallet signs one transaction that creates the coin and makes your first buy, if you chose one. Without a first buy it costs about 0.022 SOL in accounts and network fees." : v === "sol" ? "You get the address of the coin's own wallet. Send the amount from anywhere, and the coin goes live when it lands." : v === "btc" ? "You get a Bitcoin address. Send the BTC from any Bitcoin wallet: it is swapped and arrives as SOL in the coin's wallet once Bitcoin has confirmed it, which can take half an hour or more." : "You get a Zcash address. The ZEC is swapped and arrives as SOL in the coin's wallet in a few minutes.";
 }
 $("lpay").onchange = () => { payChoice(); quoteBuy(); }; payChoice();
 $("l2go").onclick = async () => {
@@ -157,10 +158,11 @@ $("l2go").onclick = async () => {
   if (direct && !$("lsol").value.trim()) $("lsol").value = W.address;
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test($("lsol").value.trim())) { err.innerHTML = bad("Give the Solana address that receives your first buy."); return; }
   if ($("lpay").value === "zec" && !/^t1/.test(($("lref").value || $("lzec").value).trim())) { err.innerHTML = bad("To pay in ZEC, give a transparent t1 refund address."); return; }
+  if ($("lpay").value === "btc" && !/^(bc1|BC1|1|3)[0-9A-Za-z]{24,}$/.test($("lrefb").value.trim())) { err.innerHTML = bad("To pay in BTC, give your Bitcoin address (bc1…, 1… or 3…): the BTC returns there if the launch cannot happen."); return; }
   b.disabled = true; err.textContent = "Creating the coin's wallet, mint and vault…";
   try {
     created = await ask("/v1/pad/coins", { name: $("lname").value.trim(), symbol: $("lsym").value.trim(), description: $("labout").value, website: $("lsite").value.trim(), twitter: $("lx").value.trim(), image: picture,
-      [$("lbuyin").value === "percent" ? "devBuyPercent" : "devBuySol"]: buy, devSolAddress: $("lsol").value.trim(), devZecAddress: $("lzec").value.trim(), payWith: $("lpay").value, payer: direct ? W.address : undefined, refundZecAddress: $("lref").value.trim() });
+      [$("lbuyin").value === "percent" ? "devBuyPercent" : "devBuySol"]: buy, devSolAddress: $("lsol").value.trim(), devZecAddress: $("lzec").value.trim(), payWith: $("lpay").value, payer: direct ? W.address : undefined, refundZecAddress: $("lref").value.trim(), refundBtcAddress: $("lrefb").value.trim() });
     err.textContent = ""; step(3); showFund();
   } catch (e) { err.innerHTML = bad(e.message); }
   b.disabled = false;
@@ -182,9 +184,11 @@ function showFund() {
   }
   $("lpaywallet").textContent = W ? "pay with my wallet" : "connect a wallet to pay";
   say(box, "Send exactly <b>" + esc(c.amount) + " " + esc(c.asset) + "</b> to");
-  say(box, copyable(c.depositAddress) + (c.asset === "ZEC" ? ' <span class="o">· native ZEC, from any Zcash wallet</span>' : ' <span class="o">· the coin\'s own wallet on Solana</span>'));
+  say(box, copyable(c.depositAddress) + (c.asset === "ZEC" ? ' <span class="o">· native ZEC, from any Zcash wallet</span>' : c.asset === "BTC" ? ' <span class="o">· native BTC, on Bitcoin, from any wallet</span>' : ' <span class="o">· the coin\'s own wallet on Solana</span>'));
+  if (c.asset === "BTC") say(box, '<span class="o">' + num(c.bitcoin.sats) + " sats · worth " + num(c.firstBuy.sol, 4) + " SOL of first buy plus the launch cost · if the launch cannot happen the BTC returns to</span> " + copyable(c.refundTo, short(c.refundTo, 8)));
+  if (c.asset === "BTC" && c.bitcoin.firstBuyRaised) say(box, '<span class="o">The Bitcoin route carries at least ' + c.bitcoin.floorSol + " SOL: your first buy was raised to " + num(c.firstBuy.sol, 4) + " SOL, and its coins go to your Solana address.</span>");
   say(box, '<span class="o">mint</span> ' + copyable(c.mint, short(c.mint, 8)) + ' <span class="o">· vault</span> ' + copyable(c.vault, short(c.vault, 10)));
-  say(box, c.sendsForReal ? "The coin goes live by itself when the deposit lands. Keep this page open to watch it, or come back to the coin's page." : '<span class="bad">Local server: nothing is sent and no coin will go live.</span> The launch transaction was built with this coin\'s own wallet and mint (' + c.launchBytes + " bytes).");
+  say(box, c.sendsForReal ? (c.asset === "BTC" ? "The coin goes live by itself once Bitcoin has confirmed the deposit and the SOL has landed. That can take half an hour or more: you can close this page and come back to the coin's page." : "The coin goes live by itself when the deposit lands. Keep this page open to watch it, or come back to the coin's page.") : '<span class="bad">Local server: nothing is sent and no coin will go live.</span> The launch transaction was built with this coin\'s own wallet and mint (' + c.launchBytes + " bytes).");
   $("lopen").hidden = false; $("lopen").href = "#/c/" + c.coinId;
   $("lpaywallet").hidden = c.asset !== "SOL";
   mem.set("nu8.pad.last", { id: c.coinId, at: Date.now() });
@@ -316,7 +320,7 @@ function showApi() {
   $("a-mcp").textContent = "claude mcp add --transport http nu8 " + API + "/mcp";
   const rows = [["GET", "/v1/pad", "Whether the launchpad is open, its fees and rules"], ["GET", "/v1/pad/quote?percent=3", "Price a first buy (or ?sol=1) and the deposit a launch needs"], ["POST", "/v1/pad/coins", "Create a coin: returns where to send the deposit"], ["GET", "/v1/pad/coins?sort=new", "Coins launched here (new or mcap)"], ["GET", "/v1/pad/coin?id=", "One coin: status, market, vault, fees, burns"], ["GET", "/v1/pad/vault?id=", "The vault on Zcash, coin by coin"], ["POST", "/v1/pad/trade/build", "An unsigned buy or sell on a coin's curve"], ["POST", "/v1/solana/send", "Relay a transaction you signed"], ["POST", "/v1/pad/burn/build", "Burn for ZEC, step one: an unsigned burn"], ["POST", "/v1/pad/burn/submit", "Step two: the burn's signature"], ["GET", "/v1/pad/burn?signature=", "Where a burn and its payout are"], ["GET", "/v1/pad/stats", "Totals"]];
   $("a-routes").innerHTML = rows.map((r) => "<div><i>" + r[0] + "</i><b>" + esc(r[1]) + "</b><span>" + esc(r[2]) + "</span></div>").join("");
-  $("a-create").textContent = 'const r = await fetch("' + API + '/v1/pad/coins", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({\n    name: "Nightjar", symbol: "NJAR",\n    image: "data:image/png;base64,…",\n    devBuyPercent: "3",\n    devSolAddress: "YOUR_SOL_ADDRESS",\n    devZecAddress: "YOUR_ZEC_ADDRESS",\n    payWith: "sol"   // or "zec"\n  })\n});\n// { coinId, depositAddress, amount, asset,\n//   expiresAt, mint, vault }';
+  $("a-create").textContent = 'const r = await fetch("' + API + '/v1/pad/coins", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({\n    name: "Nightjar", symbol: "NJAR",\n    image: "data:image/png;base64,…",\n    devBuyPercent: "3",\n    devSolAddress: "YOUR_SOL_ADDRESS",\n    devZecAddress: "YOUR_ZEC_ADDRESS",\n    payWith: "sol"   // or "zec", "btc"\n  })\n});\n// { coinId, depositAddress, amount, asset,\n//   expiresAt, mint, vault }';
   $("a-burn").textContent = '// 1. an unsigned burn, with your address in its memo\nPOST /v1/pad/burn/build\n{ "id": "COIN_ID", "owner": "YOUR_SOL_ADDRESS",\n  "amount": "1000000000",   // base units, 6 decimals\n  "payoutTo": "t1… or tu1…" }\n\n// 2. sign it, send it, then\nPOST /v1/pad/burn/submit\n{ "signature": "SIGNATURE" }\n\n// 3. follow the payout\nGET /v1/pad/burn?signature=SIGNATURE';
 }
 

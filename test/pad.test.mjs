@@ -115,3 +115,19 @@ test("without a key the launchpad is closed: it reads, and refuses to make a coi
     assert.equal(pad.tickAllowed("Bearer anything"), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("Bitcoin refund addresses: every mainnet form, and nothing else", async () => {
+  const { readBitcoinAddress } = await import("../lib/btc-address.mjs");
+  const good = { "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa": "p2pkh", "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy": "p2sh", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq": "p2wpkh", "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4": "p2wpkh",
+    "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3": "p2wsh", "bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297": "p2tr", "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0": "p2tr" };
+  for (const [address, kind] of Object.entries(good)) { const r = readBitcoinAddress(address); assert.ok(r.ok, address); assert.equal(r.kind, kind); assert.equal(r.network, "mainnet"); }
+  assert.equal(readBitcoinAddress("BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4").address, "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4");
+  const bad = ["1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNb",                               // one character changed
+    "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdx",                                   // one character changed
+    "bc1Qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",                                   // mixed case
+    "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn",   // test network
+    "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kemeawh",                                   // version 0 with the Taproot checksum
+    "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd",               // version 1 with the old checksum
+    "t1Hsc1LR8yKnbbe3twRp88p6vFfC5t7DLbs", "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "", null, "bc1"];
+  for (const address of bad) { const r = readBitcoinAddress(address); assert.equal(r.ok, false, String(address)); assert.ok(r.reason.length > 10); }
+});

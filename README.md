@@ -51,7 +51,7 @@ post-quantum. No arrival through this path has been recorded here yet.
 ## The launchpad
 
 `lib/pad*.mjs`. A coin is created on Raydium LaunchLab by a wallet made for that coin alone, with the launcher's
-first buy in the same transaction; the launch can be paid in SOL or in native ZEC. Because that wallet is the pool's
+first buy in the same transaction; the launch can be paid in SOL, in native ZEC or in native BTC (a Bitcoin deposit has a floor, about 0.07 SOL, set by the route: a smaller launch has its first buy raised to reach it). Because that wallet is the pool's
 creator, and a pool's creator cannot be changed, the coin's creator fee (1% of each trade, on the curve and in the
 Raydium pool after it) can only be claimed by that wallet. The engine claims it, sends 80% through the route to
 Zcash and writes the NU8 transaction that locks it in the coin's vault, a Bonsai output; 20% goes to the launcher's

@@ -37,7 +37,7 @@ const GROUPS = [
     ["GET", "/v1/pad/coin", "One coin: status, market, wallet, vault, fees claimed, burns. id."],
     ["GET", "/v1/pad/vault", "A coin's vault read on Zcash, output by output. id."],
     ["GET", "/v1/pad/quote", "Price a first buy and what a launch needs. percent or sol."],
-    ["POST", "/v1/pad/coins", "Create a coin. payWith wallet returns one transaction to sign; sol or zec return a deposit address."],
+    ["POST", "/v1/pad/coins", "Create a coin. payWith wallet returns one transaction to sign; sol, zec or btc return a deposit address."],
     ["POST", "/v1/pad/launch/build", "A fresh launch transaction for a coin its launcher signs. id, payer."],
     ["POST", "/v1/pad/launch/sent", "Say the launch left. id, signature."],
     ["POST", "/v1/pad/trade/build", "An unsigned buy or sell on a coin's curve, checked on mainnet. mint, owner, side, amount, slippageBps."],

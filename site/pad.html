@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NU8 Protocol · Launchpad: trading fees become ZEC behind Bonsai</title>
-<meta name="description" content="Launch a coin on Raydium LaunchLab, funded in SOL or ZEC. Its trading fees become native ZEC in a vault on Zcash, held behind a Bonsai post-quantum signature. Burn the coin for your share.">
+<meta name="description" content="Launch a coin on Raydium LaunchLab, funded in SOL, ZEC or BTC. Its trading fees become native ZEC in a vault on Zcash, held behind a Bonsai post-quantum signature. Burn the coin for your share.">
 <meta property="og:title" content="NU8 Protocol · Launchpad">
 <meta property="og:description" content="Launch on Raydium. Fees become ZEC in a Bonsai vault. Burn for your share.">
 <meta property="og:image" content="%%ORIGIN%%/assets/banner.png">
@@ -43,7 +43,7 @@
   <header class="phead">
     <div>
       <h1>The launchpad where fees become ZEC behind Bonsai.</h1>
-      <p class="lead"><b>Launch on Raydium, funded in SOL or ZEC.</b> Each trade pays a fee that becomes native ZEC in the coin's own vault on Zcash, held behind a Bonsai post-quantum signature. Burn the coin and your share of the vault is paid to your Zcash address.</p>
+      <p class="lead"><b>Launch on Raydium, funded in SOL, ZEC or BTC.</b> Each trade pays a fee that becomes native ZEC in the coin's own vault on Zcash, held behind a Bonsai post-quantum signature. Burn the coin and your share of the vault is paid to your Zcash address.</p>
       <div class="cta"><a class="btn p" href="#/launch">launch a coin</a><a class="btn" href="#/how">how it works</a></div>
     </div>
     <div class="pstate" id="pstate"><span class="pill" id="pmode">reading…</span><p id="pwhy"></p></div>
@@ -63,7 +63,7 @@
 
 <!-- launch -->
 <div data-view="launch" hidden>
-  <header class="phead one"><div><h1>Launch a coin.</h1><p class="lead">Three steps. Launch it with one signature from your wallet, with no deposit and no first buy needed, or fund it by a deposit in SOL or ZEC and it goes live by itself when the deposit lands.</p></div></header>
+  <header class="phead one"><div><h1>Launch a coin.</h1><p class="lead">Three steps. Launch it with one signature from your wallet, with no deposit and no first buy needed, or fund it by a deposit in SOL, native ZEC or native BTC and it goes live by itself when the deposit lands.</p></div></header>
   <div class="two launch">
     <form class="box" id="lf" novalidate>
       <div class="steps" id="lsteps"><span class="on">1 · your coin</span><span>2 · first buy</span><span>3 · fund</span></div>
@@ -80,9 +80,10 @@
         <div class="est" id="lquote"></div>
         <label>your Solana address <input id="lsol" placeholder="receives the coins of the first buy" autocomplete="off" spellcheck="false"></label>
         <label>your Zcash address <input id="lzec" placeholder="t1… or u1… · receives your share of the fees, in ZEC" autocomplete="off" spellcheck="false"></label>
-        <div class="row"><label>pay the launch with <select id="lpay"><option value="wallet">my wallet · one signature, no deposit</option><option value="sol">a SOL deposit</option><option value="zec">a ZEC deposit (native, any Zcash wallet)</option></select></label><span></span></div>
+        <div class="row"><label>pay the launch with <select id="lpay"><option value="wallet">my wallet · one signature, no deposit</option><option value="sol">a SOL deposit</option><option value="zec">a ZEC deposit (native, any Zcash wallet)</option><option value="btc">a BTC deposit (native, any Bitcoin wallet)</option></select></label><span></span></div>
         <div class="est" id="lpayhelp"></div>
         <label id="lrefl" hidden>refund address <input id="lref" placeholder="t1… · where the ZEC returns if the launch cannot happen" autocomplete="off" spellcheck="false"></label>
+        <label id="lrefbl" hidden>your Bitcoin address <input id="lrefb" placeholder="bc1… · where the BTC returns if the launch cannot happen" autocomplete="off" spellcheck="false"></label>
         <div class="est" id="l2err" role="alert"></div>
         <div class="brow"><button class="btn" type="button" id="l2back">back</button><button class="btn p" type="button" id="l2go">launch from my wallet</button></div>
       </div>
@@ -142,7 +143,7 @@
 <div data-view="how" hidden>
   <header class="phead one"><div><h1>From a trade on Solana to ZEC behind Bonsai.</h1><p class="lead">Four moves, each one readable on a chain.</p></div></header>
   <section class="how nomt">
-    <article><pre>wallet · sol · zec</pre><h3>Start the coin</h3><p>Pick a name, a ticker and an image. Sign once with your Solana wallet, with no deposit and no first buy needed, or send SOL or native ZEC to a fresh wallet made only for your coin.</p></article>
+    <article><pre>wallet · sol · zec · btc</pre><h3>Start the coin</h3><p>Pick a name, a ticker and an image. Sign once with your Solana wallet, with no deposit and no first buy needed, or pay from anywhere in SOL, native ZEC or native BTC: it lands in a fresh wallet made only for your coin.</p></article>
     <article><pre>[ launchlab ]</pre><h3>It goes live on Raydium</h3><p>The coin is created on Raydium LaunchLab with your first buy in the same transaction, and the coin's own wallet is named as its creator for good. The coins of that buy go straight to your Solana address.</p></article>
     <article><pre>fee -&gt; zec -&gt; tu1</pre><h3>Fees become ZEC</h3><p>Every trade, on the curve and later in the Raydium pool, pays a fee to the coin's wallet. It is claimed, turned into native ZEC, and this engine writes the NU8 transaction that puts it in the coin's vault, a Bonsai output. Your share is paid to your Zcash address.</p></article>
     <article><pre>burn -&gt; share</pre><h3>Burn for your share</h3><p>Connect a wallet on the coin's page, choose how much to burn and give a Zcash address. You receive vault ZEC times what you burned, divided by the coins in circulation.</p></article>
