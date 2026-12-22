@@ -50,7 +50,7 @@ const GROUPS = [
     ["GET", "/v1/rpc", "That endpoint and each of its methods, described in plain JSON."],
   ]],
   ["Agents and machines", "The same engine for an AI agent, and the list of routes for a program.", [
-    ["POST", "/mcp", "Model Context Protocol: one JSON-RPC message per call, sixteen tools, none signs for the agent."],
+    ["POST", "/mcp", "Model Context Protocol: one JSON-RPC message per call, nineteen tools, none signs for the agent. A launch can be paid in native BTC, native ZEC or SOL."],
     ["GET", "/v1/mcp", "That endpoint and its tools, described in plain JSON."],
     ["GET", "/v1/openapi.json", "Every route, machine-readable."],
   ]],

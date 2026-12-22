@@ -433,7 +433,7 @@ async function mcp(method, params) {
   const r = await fetch(API + "/mcp", { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) });
   const j = await r.json(); if (j.error) throw new Error(j.error.message); return j;
 }
-const TRY = [["list_coins", {}], ["launchpad_status", {}], ["get_vault", { coin: "nu8" }], ["verify_transaction", { txid: SAMPLE }], ["quote_route", { asset: "SOL", amount: "0.05" }], ["zcash_network", {}], ["protocol_status", {}]];
+const TRY = [["list_coins", {}], ["launchpad_status", {}], ["get_vault", { coin: "nu8" }], ["verify_transaction", { txid: SAMPLE }], ["quote_route", { asset: "SOL", amount: "0.05" }], ["zcash_network", {}], ["protocol_status", {}], ["quote_launch", { payWith: "btc" }], ["quote_launch", { payWith: "zec" }]];
 function agents() {
   const url = API + "/mcp", cmd = "claude mcp add --transport http nu8 " + url;
   const copy = (b, t) => { b.textContent = t; b.onclick = () => navigator.clipboard.writeText(t).then(() => { b.textContent = "copied"; setTimeout(() => { b.textContent = t; }, 1200); }); };

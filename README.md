@@ -64,11 +64,14 @@ This part is custody: every coin wallet and every vault derive from one secret h
 ## For agents
 
 `lib/mcp.mjs` offers the API as Model Context Protocol tools at `POST /mcp`: stateless HTTP, one JSON-RPC
-message in, one JSON answer out, no key and no session. Sixteen tools. Eleven only read: the protocol's state, the
-Zcash tip, a transaction's verification, an address, a route's price, the launchpad, its coins and their vaults.
-Four prepare a move (a launch, a fresh launch transaction, a trade, a burn) and return a Solana transaction for the
-agent's own wallet to sign. One relays a transaction that is already signed. No tool signs for the agent, and each
-tool runs a route of the API through the same checks and the same budgets as any other request.
+message in, one JSON answer out, no key and no session. Nineteen tools. Twelve only read: the protocol's state, the
+Zcash tip, a transaction's verification, an address, a route's price and its state, the launchpad, its coins and
+their vaults, a launch priced in SOL, native BTC or native ZEC. Five prepare a move (a launch, a fresh launch
+transaction, a trade, a burn, a route from Solana to native ZEC) and return a Solana transaction for the agent's own
+wallet to sign. One, `launch_with_deposit`, launches a coin paid by a deposit of native BTC, native ZEC or SOL: it
+returns an address and an amount, and the agent pays from its own wallet on that chain, with no Solana signature.
+One relays a transaction that is already signed. No tool holds a key or signs for the agent, and each tool runs a
+route of the API through the same checks and the same budgets as any other request.
 
     claude mcp add --transport http nu8 https://<the site>/api/mcp
 

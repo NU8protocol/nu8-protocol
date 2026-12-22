@@ -98,8 +98,8 @@
 <section id="agents" class="padhome" aria-labelledby="ag-h">
   <div>
     <h2 id="ag-h"><span class="new">new</span>Agents: the protocol and the launchpad as MCP tools</h2>
-    <p class="tx">An AI agent connects to one address and gets <span id="ag-n">sixteen</span> tools. It reads the coins and their ZEC vaults, verifies a NU8 transaction, prices a route from Solana to Zcash, and prepares a launch, a trade or a burn. No key, no account.</p>
-    <p class="tx dim">A tool never signs for the agent: the ones named <code>prepare_…</code> return a Solana transaction, and nothing moves until the agent's own wallet signs it. The launchpad stays custody. Not audited.</p>
+    <p class="tx">An AI agent connects to one address and gets <span id="ag-n">nineteen</span> tools. It reads the coins and their ZEC vaults, verifies a NU8 transaction, launches a coin paid in native BTC, native ZEC or SOL, opens a route from Solana to Zcash, and prepares a trade or a burn. No key, no account.</p>
+    <p class="tx dim">A tool never signs for the agent: the ones named <code>prepare_…</code> return a Solana transaction, <code>launch_with_deposit</code> returns a deposit address, and nothing moves until the agent's own wallet pays or signs. The launchpad stays custody. Not audited.</p>
     <div class="mcpadd"><small>add it to an agent</small><button class="cp" id="ag-cmd" type="button" title="Copy the command"></button></div>
     <div class="mcpadd"><small>endpoint</small><button class="cp" id="ag-url" type="button" title="Copy the address"></button></div>
   </div>

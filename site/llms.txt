@@ -60,10 +60,13 @@ Endpoint: POST %%ORIGIN%%/api/mcp   (streamable HTTP, stateless, JSON answers, n
 Described in plain JSON at GET %%ORIGIN%%/api/v1/mcp
 Add it: claude mcp add --transport http nu8 %%ORIGIN%%/api/mcp
 
-Sixteen tools. Read-only: protocol_status, zcash_network, verify_transaction, read_address, quote_route,
-launchpad_status, list_coins, get_coin, get_vault, quote_launch, burn_status. They prepare a Solana transaction for
-the agent's own wallet to sign: prepare_launch, refresh_launch, prepare_trade, prepare_burn. It relays a transaction
-that is already signed, for real: send_signed_transaction. No tool signs for the agent. The launchpad is custody.
+Nineteen tools. Read-only: protocol_status, zcash_network, verify_transaction, read_address, quote_route,
+route_status, launchpad_status, list_coins, get_coin, get_vault, quote_launch (in SOL, native BTC or native ZEC),
+burn_status. They prepare a Solana transaction for the agent's own wallet to sign: prepare_launch, refresh_launch,
+prepare_trade, prepare_burn, prepare_route (from Solana to native ZEC: the shielded pool, or a transit address on
+the way to Bonsai). It launches a coin paid by a deposit of native BTC, native ZEC or SOL from the agent's own wallet
+on that chain, with no Solana signature: launch_with_deposit. It relays a transaction that is already signed, for
+real: send_signed_transaction. No tool holds a key or signs for the agent. The launchpad is custody.
 
 ## Launchpad (%%ORIGIN%%/pad)
 

@@ -13,10 +13,10 @@ function door(answers = {}) {
   return { mcp, calls, send, tool };
 }
 
-test("the tools: sixteen, each with a name, a description and a closed schema", () => {
+test("the tools: nineteen, each with a name, a description and a closed schema", () => {
   const tools = toolList();
-  assert.equal(tools.length, 16);
-  assert.equal(new Set(tools.map((t) => t.name)).size, 16);
+  assert.equal(tools.length, 19);
+  assert.equal(new Set(tools.map((t) => t.name)).size, 19);
   for (const t of tools) {
     assert.match(t.name, /^[a-z_]{4,40}$/);
     assert.ok(t.description.length > 40, t.name);
@@ -24,7 +24,7 @@ test("the tools: sixteen, each with a name, a description and a closed schema", 
     assert.equal(t.inputSchema.additionalProperties, false);
     for (const r of t.inputSchema.required) assert.ok(r in t.inputSchema.properties, t.name + " requires " + r);
   }
-  assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 11);
+  assert.equal(tools.filter((t) => t.annotations.readOnlyHint).length, 12);
   // the only tool that acts on a chain says so
   assert.deepEqual(tools.filter((t) => t.annotations.destructiveHint).map((t) => t.name), ["send_signed_transaction"]);
 });
@@ -106,4 +106,44 @@ test("send_signed_transaction relays, then tells the launchpad what it was", asy
   const d = door({ "POST /v1/solana/send": { status: 409, data: { error: "solana-refused", message: "no" } } });
   const out = await d.tool("send_signed_transaction", { transaction: "AAAA", purpose: "launch", coin: "abc123" });
   assert.equal(out.result.isError, true); assert.equal(d.calls.length, 1);
+});
+
+test("launch_with_deposit asks for a deposit in BTC, ZEC or SOL, and never names a payer", async () => {
+  const { tool, calls } = door();
+  const coin = { name: "Coin", symbol: "COIN", image: "data:image/png;base64,AAAA", receiver: PAYER };
+  await tool("launch_with_deposit", { ...coin, payWith: "btc", refundBitcoinAddress: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" });
+  assert.equal(calls[0].method + " " + calls[0].path, "POST /v1/pad/coins");
+  assert.deepEqual(calls[0].body, { name: "Coin", symbol: "COIN", image: "data:image/png;base64,AAAA", devBuySol: "0", devSolAddress: PAYER, payWith: "btc", refundBtcAddress: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" });
+  await tool("launch_with_deposit", { ...coin, payWith: "ZEC", refundZcashAddress: "t1abc", firstBuySol: "0.2" });
+  assert.deepEqual(calls[1].body, { name: "Coin", symbol: "COIN", image: "data:image/png;base64,AAAA", devBuySol: "0.2", devSolAddress: PAYER, payWith: "zec", refundZecAddress: "t1abc" });
+  // without the way to pay, nothing is asked of the API
+  assert.equal((await tool("launch_with_deposit", coin)).result.structuredContent.error, "missing-argument");
+  assert.equal(calls.length, 2);
+});
+
+test("quote_launch prices in SOL, BTC or ZEC", async () => {
+  const { tool, calls } = door();
+  await tool("quote_launch", {});
+  await tool("quote_launch", { payWith: "sol", firstBuySol: "0.1" });
+  await tool("quote_launch", { payWith: "btc" });
+  await tool("quote_launch", { payWith: "zec", firstBuySol: "0.1" });
+  assert.deepEqual(calls.map((c) => c.query), [{ sol: "0" }, { sol: "0.1" }, { sol: "0", payWith: "btc" }, { sol: "0.1", payWith: "zec" }]);
+});
+
+test("a route for an agent: opened, sent, followed", async () => {
+  const sent = { "POST /v1/solana/send": { status: 200, data: { signature: "S".repeat(88) } }, "POST /v1/route/sent": { status: 200, data: { noted: true } } };
+  const { tool, calls } = door(sent);
+  await tool("prepare_route", { asset: "SOL", amount: "0.05", payer: PAYER, shielded: "u1abc", transit: "t1ignored" });
+  assert.deepEqual(calls[0], { method: "POST", path: "/v1/route/open", body: { asset: "SOL", amount: "0.05", payer: PAYER, shielded: "u1abc" }, ip: "9.9.9.9" });
+  await tool("prepare_route", { asset: "USDC", amount: "5", payer: PAYER, transit: "t1abc", deposit: "address" });
+  assert.deepEqual(calls[1].body, { asset: "USDC", amount: "5", payer: PAYER, transit: "t1abc", manual: true });
+  const out = await tool("send_signed_transaction", { transaction: "AAAA", purpose: "route", deposit: "Dep1" });
+  assert.deepEqual(calls.slice(2).map((c) => c.path), ["/v1/solana/send", "/v1/route/sent"]);
+  assert.deepEqual(calls[3].body, { depositAddress: "Dep1", signature: "S".repeat(88) });
+  assert.deepEqual(out.result.structuredContent.route, { noted: true });
+  await tool("route_status", { deposit: "Dep1" });
+  assert.deepEqual(calls[4].query, { deposit: "Dep1" });
+  // a route with no destination is refused before the API is asked
+  assert.equal((await tool("prepare_route", { asset: "SOL", amount: "0.05", payer: PAYER })).result.structuredContent.error, "missing-argument");
+  assert.equal(calls.length, 5);
 });

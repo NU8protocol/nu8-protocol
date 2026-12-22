@@ -135,9 +135,9 @@ async function quoteBuy() {
   const turn = ++quoteTurn, v = $("lbuy").value.trim().replace(",", "."), box = $("lquote");
   if (!/^\d*\.?\d*$/.test(v) || v === "" || v === ".") { box.innerHTML = bad("Give a number, or 0 for no first buy."); return null; }
   try {
-    const pay = $("lpay").value, q = await ask("/v1/pad/quote?" + ($("lbuyin").value === "percent" ? "percent=" : "sol=") + encodeURIComponent(v) + (pay === "btc" ? "&payWith=btc" : ""));
+    const pay = $("lpay").value, q = await ask("/v1/pad/quote?" + ($("lbuyin").value === "percent" ? "percent=" : "sol=") + encodeURIComponent(v) + (pay === "btc" ? "&payWith=btc" : pay === "zec" ? "&payWith=zec" : ""));
     if (turn !== quoteTurn) return null;
-    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · " + ($("lpay").value === "wallet" ? "plus about 0.022 SOL of accounts and network fees, all in one signature" : "launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + (q.bitcoin ? esc(q.bitcoin.btc) + " BTC</b> (" + num(q.bitcoin.sats) + " sats, worth " + q.requiredSol + " SOL)" : q.requiredSol + " SOL</b>"))
+    box.innerHTML = "First buy <b>" + num(q.firstBuySol, 4) + " SOL</b> for <b>" + num(q.coins) + "</b> coins (" + q.percent + "% of the supply) · " + ($("lpay").value === "wallet" ? "plus about 0.022 SOL of accounts and network fees, all in one signature" : "launch cost " + num(q.launchCostSol, 4) + " SOL · <b>to send: " + (q.bitcoin ? esc(q.bitcoin.btc) + " BTC</b> (" + num(q.bitcoin.sats) + " sats, worth " + q.requiredSol + " SOL)" : q.zcash ? esc(q.zcash.zec) + " ZEC</b> (worth " + q.requiredSol + " SOL)" : q.requiredSol + " SOL</b>"))
       + (q.bitcoin && q.bitcoin.firstBuyRaised ? '<br><span class="o">The Bitcoin route carries at least ' + q.bitcoin.floorSol + " SOL, so your first buy is raised to reach it. You receive its coins.</span>" : "");
     $("k-cost").textContent = num(q.launchCostSol, 4) + " SOL";
     return q;

@@ -119,7 +119,15 @@ await step("agents", async () => {
   const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check-live", version: "1" } });
   ok("the MCP endpoint answers initialize", init.status === 200 && init.json.result.protocolVersion === "2025-06-18" && init.json.result.serverInfo.name === "nu8-protocol");
   const tools = (await rpc("tools/list")).json.result.tools;
-  ok("it lists its tools", tools.length === 16 && tools.filter((t) => t.annotations.readOnlyHint).length === 11, tools.length + " tools");
+  ok("it lists its tools", tools.length === 19 && tools.filter((t) => t.annotations.readOnlyHint).length === 12, tools.length + " tools");
+  const inBtc = (await rpc("tools/call", { name: "quote_launch", arguments: { payWith: "btc" } })).json.result;
+  ok("a tool prices a launch in native BTC", inBtc.isError === false && Number(inBtc.structuredContent.bitcoin.sats) > 1000, inBtc.structuredContent.bitcoin && inBtc.structuredContent.bitcoin.btc + " BTC");
+  const inZec = (await rpc("tools/call", { name: "quote_launch", arguments: { payWith: "zec" } })).json.result;
+  ok("a tool prices a launch in native ZEC", inZec.isError === false && Number(inZec.structuredContent.zcash.zat) > 1000, inZec.structuredContent.zcash && inZec.structuredContent.zcash.zec + " ZEC");
+  const noRefund = (await rpc("tools/call", { name: "launch_with_deposit", arguments: { name: "Check", symbol: "CHK", image: "data:image/png;base64,AAAA", payWith: "btc", receiver: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", refundBitcoinAddress: "bc1qnotanaddress" } })).json.result;
+  ok("a deposit launch with a mistyped Bitcoin address opens nothing", noRefund.isError === true && noRefund.structuredContent.error === "bad-address");
+  const noRoute = (await rpc("tools/call", { name: "prepare_route", arguments: { asset: "SOL", amount: "0.05", payer: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", shielded: "u1notanaddress" } })).json.result;
+  ok("a route to a mistyped shielded address opens nothing", noRoute.isError === true && noRoute.structuredContent.error === "bad-address");
   ok("health says the same", health.agents && health.agents.mcp === api + "/mcp" && health.agents.tools === tools.length && health.agents.signsForYou === false);
   const v = (await rpc("tools/call", { name: "verify_transaction", arguments: { txid: SAMPLE } })).json.result;
   ok("a tool verifies the mainnet sample", v.isError === false && v.structuredContent.signatures.allValid === true && v.structuredContent.bonsai.inputs === 5);
