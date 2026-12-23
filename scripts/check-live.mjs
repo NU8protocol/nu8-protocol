@@ -57,6 +57,23 @@ await step("addresses", async () => {
   ok("/v1/spec", (await get(api + "/v1/spec")).json.bonsai.signatureBytes === 7812);
   ok("/v1/openapi.json", !!(await get(api + "/v1/openapi.json")).json.paths["/v1/broadcast"]);
 });
+await step("swap", async () => {
+  const page = await get(site + "/");
+  ok("the page carries Quantum Swap", page.text.includes('id="swap"') && page.text.includes("Quantum Swap"));
+  const s = (await get(api + "/v1/swap/quote?from=SOL&amount=1")).json;
+  ok("a swap is priced by the route", s.live === true && s.opened === false && s.enough === true && BigInt(s.to.minimumZat) > 1000000n && BigInt(s.to.estimatedZat) >= BigInt(s.to.minimumZat) && /^ed25519:/.test(s.bridge.signature || ""), "1 SOL = " + s.rate.zec + " ZEC, at least " + s.to.minimum);
+  ok("a swap into Bonsai is the only one called post-quantum, and carries no protocol fee", s.lands.postQuantum === true && s.lands.private === false && s.fees.protocol === "0" && s.fees.nu8TransactionZat === "2000" && !JSON.stringify(s).includes("depositAddress"));
+  const sh = (await get(api + "/v1/swap/quote?from=USDC&amount=25&to=shielded")).json;
+  ok("a shielded swap says what it is", sh.lands.kind === "shielded" && sh.lands.private === true && sh.lands.postQuantum === false && sh.fees.nu8TransactionZat === "0" && sh.rate.one === "1 USDC", sh.to.minimum + " ZEC for 25 USDC");
+  const t = (await get(api + "/v1/swap/quote?from=SOL&amount=1&to=transparent")).json;
+  ok("a plain swap is called neither", t.lands.postQuantum === false && t.lands.private === false);
+  ok("an unknown destination is refused", (await get(api + "/v1/swap/quote?from=SOL&amount=1&to=moon")).json.error === "bad-destination");
+  ok("an amount that is not one is refused", (await get(api + "/v1/swap/quote?from=SOL&amount=abc")).status === 400);
+  const b = (await get(api + "/v1/swap/balance?address=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM")).json;
+  ok("a wallet's balances are read on Solana", b.balances && BigInt(b.balances.SOL.base) > 0n && "USDC" in b.balances && "ZEC" in b.balances, b.balances && b.balances.SOL.amount + " SOL");
+  ok("a balance for no address is refused", (await get(api + "/v1/swap/balance?address=nope")).status === 400);
+  ok("health describes the swap", (await get(api + "/v1/health")).json.swap.custody === "none");
+});
 await step("route", async () => {
   const q = (await get(api + "/v1/route/quote?asset=SOL&amount=0.05")).json;
   ok("a quote from Solana", q.nu8 && q.nu8.enough && BigInt(q.nu8.landsInBonsaiAtLeastZat) > 100000n, "0.05 SOL lands as " + Number(q.nu8.landsInBonsaiAtLeastZat) / 1e8 + " ZEC");

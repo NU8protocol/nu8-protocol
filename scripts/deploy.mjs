@@ -95,6 +95,8 @@ const files = [
   ["lib/mcp.mjs", "mcp.mjs", "The API as Model Context Protocol tools, for agents"],
   ["test/mcp.test.mjs", "mcp.test.mjs", "The agents' door: its tests"],
   ["lib/rpc.mjs", "rpc.mjs", "Zcash NU8 over JSON-RPC"],
+  ["lib/swap.mjs", "swap.mjs", "Quantum Swap: a swap's numbers, and what each destination protects"],
+  ["test/swap.test.mjs", "swap.test.mjs", "Quantum Swap: its tests"],
   ["test/rpc.test.mjs", "rpc.test.mjs", "The JSON-RPC door: its tests"],
   ["site/pad.js", "site-pad.js", "The launchpad page's script"],
   ["site/docs.js", "site-docs.js", "The API page: its routes and its console"],

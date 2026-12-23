@@ -45,10 +45,10 @@ async function connect(w) {
   W = { wallet: w, account, address: account.address };
   store.set("nu8.wallet", w.name); paintWallet(); estimate();
 }
-function paintWallet() { const b = $("wallet"); b.textContent = W ? short(W.address, 4) : "connect wallet"; b.classList.toggle("on", !!W); b.title = W ? "Disconnect " + W.address : ""; }
+function paintWallet() { const b = $("wallet"); b.textContent = W ? short(W.address, 4) : "connect wallet"; b.classList.toggle("on", !!W); b.title = W ? "Disconnect " + W.address : ""; paintBalance(); }
 async function chooseWallet() {
   if (W) { try { const d = W.wallet.features["standard:disconnect"]; if (d) await d.disconnect(); } catch { /* ignore */ } W = null; store.del("nu8.wallet"); paintWallet(); return; }
-  if (!wallets.length) { say($("mout"), bad("No Solana wallet found in this browser.") + " Install Phantom, Solflare, Backpack or Jupiter, or open this page in the wallet's own browser.", true); location.hash = "#move"; return; }
+  if (!wallets.length) { say($("mout"), bad("No Solana wallet found in this browser.") + " Install Phantom, Solflare, Backpack or Jupiter, or open this page in the wallet's own browser.", true); location.hash = "#swap"; return; }
   if (wallets.length === 1) return connect(wallets[0]).catch((e) => say($("mout"), bad(e.message), true));
   const list = $("picklist"); list.innerHTML = "";
   for (const w of wallets) { const b = document.createElement("button"); b.type = "button"; b.innerHTML = (w.icon ? '<img alt="" src="' + esc(w.icon) + '">' : "") + esc(w.name); b.onclick = () => { $("pick").close(); connect(w).catch(() => {}); }; list.appendChild(b); }
@@ -201,8 +201,21 @@ async function sendFromBonsai(ev) {
   finally { b.disabled = false; }
 }
 
-// ---- move from Solana ---------------------------------------------------------------------------
-let estTimer = null, lastQuote = null;
+// ---- quantum swap: from Solana to native ZEC ------------------------------------------------------
+// The swap is the route (NEAR Intents); what this page adds is the last step, written here, into Bonsai.
+const QUOTE_EVERY = 30, SOLADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+let estTimer = null, lastQuote = null, quoteAt = 0, quoteSeq = 0, asking = 0, busy = false, swapInView = false, BAL = null;
+const toKind = () => ({ vault: "bonsai", other: "bonsai", shielded: "shielded", t1: "transparent" }[$("mto").value]);
+const amountNow = () => $("mamt").value.trim().replace(",", ".");
+const goodAmount = (a) => /^\d*\.?\d+$/.test(a) && Number(a) > 0;
+const usd = (n) => (n == null ? "–" : Number(n).toFixed(2));
+const FIRST = ["solana", "Your wallet signs one deposit to a one-time address. NEAR Intents fills the swap, not this site."];
+const PATH = {
+  bonsai: [FIRST, ["zcash · transit", "Native ZEC is paid to an address made from your twenty-four words. Its key is an ordinary one: not post-quantum yet."], ["zcash · bonsai", "Your browser writes the NU8 transaction. From then on, only a Bonsai signature can spend the coin. Amounts stay public."]],
+  shielded: [FIRST, ["zcash · shielded pool", "The route pays your u1 address in the Orchard pool, in a transaction it writes itself. Amounts and addresses are hidden from there. Not post-quantum."]],
+  transparent: [FIRST, ["zcash · t1", "The route pays the address you gave, and nothing follows. An ordinary key: public amounts, and not post-quantum."]],
+};
+function paintPath() { $("spath").innerHTML = PATH[toKind()].map(([h, t], i, all) => "<li" + (i === all.length - 1 ? ' class="end"' : "") + "><b>" + esc(h) + "</b><span>" + esc(t) + "</span></li>").join(""); }
 // A shielded destination: a mainnet u1 address with an Orchard receiver and no transparent one.
 function shieldedDestination(text) {
   const a = E.readAddress(text);
@@ -214,119 +227,151 @@ function shieldedDestination(text) {
   return { ok: true, address: text.trim(), shielded: true };
 }
 function destination() {
-  if ($("mto").value === "shielded") return shieldedDestination($("msh").value.trim());
-  if ($("mto").value === "vault") return V ? { ok: true, address: V.bonsai } : { ok: false, reason: "Create a vault below first: it holds the Bonsai key and the transit key." };
+  const pick = $("mto").value;
+  if (pick === "shielded") return shieldedDestination($("msh").value.trim());
+  if (pick === "t1") {
+    const t = $("mt1").value.trim(), a = E.readAddress(t);
+    if (!a.ok) return { ok: false, reason: a.reason };
+    if (a.kind !== "transparent" || a.form !== "p2pkh" || a.network !== "mainnet") return { ok: false, reason: "Give a mainnet t1 address." };
+    return { ok: true, address: t };
+  }
+  if (pick === "vault") return V ? { ok: true, address: V.bonsai } : { ok: false, reason: "Create a vault below first: it holds the Bonsai key and the transit key." };
   const a = E.readAddress($("mdest").value);
   if (!a.ok) return { ok: false, reason: a.reason };
   if (a.network !== "mainnet" || !a.bonsai || !a.bonsai.known) return { ok: false, reason: "Give a mainnet tu1 address with a Bonsai receiver." };
   return { ok: true, address: $("mdest").value.trim() };
 }
+function clearQuote() { lastQuote = null; quoteAt = 0; quoteSeq++; for (const id of ["q-min", "q-rate", "q-fee", "q-time", "q-next"]) $(id).textContent = "–"; $("sget").textContent = "–"; }
 function estimate() {
   clearTimeout(estTimer);
-  const amount = $("mamt").value.trim().replace(",", "."), asset = $("mwith").value, box = $("mest");
-  const shielded = $("mto").value === "shielded";
-  $("mdestl").hidden = $("mto").value !== "other"; $("mshl").hidden = !shielded;
-  $("mb").textContent = shielded ? "move it · shielded" : "move it";
-  if (!/^\d*\.?\d+$/.test(amount) || !(Number(amount) > 0)) { box.textContent = "Enter an amount to see what lands."; lastQuote = null; return; }
-  box.textContent = "Asking the route…";
-  estTimer = setTimeout(async () => {
+  const pick = $("mto").value;
+  $("mdestl").hidden = pick !== "other"; $("mshl").hidden = pick !== "shielded"; $("mt1l").hidden = pick !== "t1";
+  $("mb").textContent = { vault: "swap", other: "swap", shielded: "swap · shielded", t1: "swap · to t1" }[pick];
+  paintPath(); $("mest").textContent = "";
+  if (!goodAmount(amountNow())) { clearQuote(); return; }
+  if (!swapInView) return;   // the first quote is asked when the swap comes on screen
+  $("q-next").textContent = "asking…";
+  estTimer = setTimeout(quoteNow, 450);
+}
+// The price right now, from the route. Asked again every thirty seconds while the swap is on screen.
+async function quoteNow() {
+  const amount = amountNow(), asset = $("mwith").value, to = toKind(), n = ++quoteSeq;
+  if (!goodAmount(amount)) return;
+  asking++;
+  try {
+    const q = await ask("/v1/swap/quote?from=" + asset + "&amount=" + amount + "&to=" + to);
+    if (n !== quoteSeq) return;
+    lastQuote = q; quoteAt = Date.now();
+    $("sget").textContent = q.enough ? q.to.estimated : "–";
+    $("q-min").textContent = q.to.minimum + " ZEC";
+    $("q-rate").textContent = q.rate.one + " = " + (Number(q.rate.zec).toFixed(6).replace(/0+$/, "").replace(/\.$/, "") || "0") + " ZEC";
+    $("q-fee").textContent = BigInt(q.fees.nu8TransactionZat) > 0n ? zec(q.fees.nu8TransactionZat) + " ZEC · included" : "none · nothing follows";
+    $("q-time").textContent = q.seconds ? "about " + Math.max(1, Math.round(q.seconds / 60)) + " min" : "–";
+    $("q-next").textContent = QUOTE_EVERY + " s";
+    $("mest").innerHTML = q.enough ? "about $" + usd(q.to.usd) + " of ZEC for $" + usd(q.from.usd) + " · at most 1% under the estimate, or the route refunds" : bad("Too small to land: a swap carries about 0.0014 ZEC or more.");
+  } catch (e) { if (n === quoteSeq) { clearQuote(); $("mest").innerHTML = bad(e.message); } }
+  finally { asking--; }
+}
+setInterval(() => {
+  if (!lastQuote || !quoteAt) return;
+  const el = $("q-next"), left = QUOTE_EVERY - Math.floor((Date.now() - quoteAt) / 1000);
+  if (busy) { el.textContent = "held while your swap runs"; return; }
+  if (left > 0) { el.textContent = left + " s"; return; }
+  el.textContent = "asking…";
+  if (swapInView && !document.hidden && !asking) quoteNow();
+}, 1000);
+// What the connected wallet can spend, read on Solana through the engine.
+async function paintBalance() {
+  const el = $("sbal"), asset = $("mwith").value;
+  if (!W) { BAL = null; el.textContent = "no wallet connected"; return; }
+  if (!BAL || BAL.address !== W.address || Date.now() - BAL.at > 20_000) {
+    el.textContent = "reading your balance…";
+    try { const r = await ask("/v1/swap/balance?address=" + W.address); BAL = { address: W.address, at: Date.now(), ...r.balances }; }
+    catch { el.textContent = "balance not readable just now"; return; }
+  }
+  if (!W) return;
+  el.innerHTML = "balance <b>" + esc(BAL[asset].amount) + " " + esc(asset) + "</b>";
+}
+async function share(pct) {
+  if (!W) return chooseWallet();
+  await paintBalance(); if (!BAL) return;
+  const asset = $("mwith").value, dec = { SOL: 9, USDC: 6, ZEC: 8 }[asset], keep = asset === "SOL" ? 10_000_000n : 0n;   // 0.01 SOL stays for fees
+  let base = BigInt(BAL[asset].base); base = ((base > keep ? base - keep : 0n) * BigInt(pct)) / 100n;
+  const p = 10n ** BigInt(dec);
+  $("mamt").value = ((base / p).toString() + "." + (base % p).toString().padStart(dec, "0")).replace(/0+$/, "").replace(/\.$/, "") || "0";
+  estimate();
+}
+
+// ---- your swaps: a list kept in this browser, read again from the route ---------------------------
+const swaps = () => store.get("nu8.swaps") || [];
+function noteSwap(id, patch) {
+  const all = swaps(); let s = all.find((x) => x.id === id);
+  if (!s) { s = { id, at: Date.now() }; all.unshift(s); }
+  Object.assign(s, patch); store.set("nu8.swaps", all.slice(0, 12)); paintSwaps();
+}
+function paintSwaps() {
+  const all = swaps(); $("smine").hidden = !all.length;
+  const link = (id) => (id ? '<a href="https://mainnet.zcashexplorer.app/transactions/' + esc(id) + '" target="_blank" rel="noopener">' : "");
+  $("slist").innerHTML = all.map((s) => {
+    const stale = s.state === "opened" && Date.now() - s.at > 96 * 3600_000;
+    const state = s.state === "bonsai" ? ok("behind bonsai")
+      : s.state === "paid" ? ok(s.kind === "bonsai" ? "paid on zcash · the vault finishes it" : s.kind === "shielded" ? "paid into the shielded pool" : "paid on zcash")
+      : s.state === "failed" ? bad("did not go through · the route refunds") : esc(stale ? "never funded · expired" : s.state === "sent" ? "deposit sent · the route is working" : "waiting for the deposit");
+    const links = [s.sig && '<a href="https://solscan.io/tx/' + esc(s.sig) + '" target="_blank" rel="noopener">solana</a>', s.ztx && link(s.ztx) + "zcash</a>", s.btx && link(s.btx) + "bonsai</a>", s.btx && '<a href="#verify" data-verify="' + esc(s.btx) + '">verify</a>'].filter(Boolean).join(" · ");
+    return '<div class="srow"><span>' + esc(new Date(s.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</span><span><b>" + esc(s.amount) + " " + esc(s.asset) + "</b> → " + (s.gotZat ? "<b>" + zec(s.gotZat) + " ZEC</b>" : "at least " + zec(s.minZat) + " ZEC") + "</span><span>" + state + "</span><span>" + links + "</span></div>";
+  }).join("");
+}
+async function refreshSwaps() {
+  for (const s of swaps().filter((x) => (x.state === "opened" || x.state === "sent") && Date.now() - x.at < 96 * 3600_000).slice(0, 4)) {
     try {
-      if (shielded) {
-        const q = await ask("/v1/route/quote?asset=" + asset + "&amount=" + amount + "&to=shielded" + (W ? "&payer=" + W.address : ""));
-        lastQuote = q;
-        box.innerHTML = q.landing.enough ? "Lands shielded: at least <b>" + zec(q.landing.landsAtLeastZat) + " ZEC</b> (about $" + Number(q.arrive.usd).toFixed(2) + " for $" + Number(q.pay.usd).toFixed(2) + ") · route about " + Math.round(q.seconds / 60) + " min · paid by the route into the shielded pool" : bad("Too small to land.");
-        return;
-      }
-      const q = await ask("/v1/route/quote?asset=" + asset + "&amount=" + amount + (W ? "&payer=" + W.address : "") + (V ? "&transit=" + V.transit : ""));
-      lastQuote = q;
-      box.innerHTML = q.nu8.enough ? "Lands in Bonsai: at least <b>" + zec(q.nu8.landsInBonsaiAtLeastZat) + " ZEC</b> (about $" + Number(q.arrive.usd).toFixed(2) + " for $" + Number(q.pay.usd).toFixed(2) + ") · route about " + Math.round(q.seconds / 60) + " min · NU8 fee " + zec(q.nu8.feeZat) + " ZEC" : bad("Too small to land.");
-    } catch (e) { lastQuote = null; box.innerHTML = bad(e.message); }
-  }, 450);
+      const st = await ask("/v1/route/status?deposit=" + s.id);
+      if (st.done) noteSwap(s.id, { state: "paid", ztx: st.zcashTransactions[0] || null, gotZat: s.kind === "bonsai" ? null : st.arrivedZat });
+      else if (st.failed) noteSwap(s.id, { state: "failed" });
+      else if (s.state === "opened" && st.status !== "PENDING_DEPOSIT") noteSwap(s.id, { state: "sent" });
+    } catch { /* asked again on the next visit */ }
+  }
 }
-async function move(ev) {
-  ev.preventDefault();
-  const out = $("mout"), b = $("mb"), amount = $("mamt").value.trim().replace(",", "."), asset = $("mwith").value;
+
+// One swap, start to finish. `byHand` is the path without a wallet extension: the route gives a deposit
+// address, and the deposit is a plain transfer from any Solana wallet.
+async function swap(byHand) {
+  const out = $("mout"), b = byHand ? $("mmanb") : $("mb"), amount = amountNow(), asset = $("mwith").value, kind = toKind(), refund = $("mref").value.trim();
   out.innerHTML = "";
-  if ($("mto").value === "shielded") return moveShielded(out, b, amount, asset, false);
-  if (!V) { say(out, bad("Create a vault below first.") + " It makes the transit address the route pays, and the key that signs the NU8 transaction."); location.hash = "#vault"; return; }
+  if (!goodAmount(amount)) { say(out, bad("Enter an amount first.")); return; }
+  if (kind === "bonsai" && !V) { say(out, bad("Create a vault below first.") + " It makes the transit address the route pays, and the key that signs the NU8 transaction."); location.hash = "#vault"; return; }
   const dest = destination(); if (!dest.ok) { say(out, bad(dest.reason)); return; }
-  if (!W) { say(out, "Connect a Solana wallet to sign the deposit."); return chooseWallet(); }
-  const keys = await unlocked(); if (!keys) return;
-  b.disabled = true;
-  try {
-    say(out, "Opening the route for " + esc(amount) + " " + esc(asset) + "…");
-    const r = await ask("/v1/route/open", { asset, amount, payer: W.address, transit: V.transit });
-    say(out, "Route open: at least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> will be paid to your transit address " + esc(short(V.transit, 8)) + ". Your wallet now signs the deposit.");
-    const sig = await sendOnSolana(r.transaction);
-    store.set("nu8.pending", { deposit: r.depositAddress, dest: dest.address, at: Date.now() });
-    say(out, ok("Deposit sent on Solana") + ' · <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">' + esc(short(sig, 8)) + "</a>");
-    ask("/v1/route/sent", { depositAddress: r.depositAddress, signature: sig }).catch(() => {});
-    await follow(r.depositAddress, dest.address, out);
-  } catch (e) { say(out, bad(e.message || "Stopped.")); }
-  finally { b.disabled = false; }
-}
-// To the shielded pool: the route pays the shielded address itself. No vault, no transit address and no NU8
-// transaction: this page only opens the route and follows it. `byHand` is the path without a wallet extension.
-async function moveShielded(out, b, amount, asset, byHand) {
-  const dest = destination(); if (!dest.ok) { say(out, bad(dest.reason)); return; }
-  if (!/^\d*\.?\d+$/.test(amount) || !(Number(amount) > 0)) { say(out, bad("Enter an amount first.")); return; }
-  const refund = $("mref").value.trim();
-  if (byHand && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(refund)) { say(out, bad("Give the Solana address the route refunds to.")); return; }
+  if (byHand && !SOLADDR.test(refund)) { say(out, bad("Give the Solana address the route refunds to.")); return; }
   if (!byHand && !W) { say(out, "Connect a Solana wallet to sign the deposit."); return chooseWallet(); }
-  b.disabled = true;
+  if (kind === "bonsai" && !byHand && !(await unlocked())) return;
+  const where = kind === "bonsai" ? "your transit address " + short(V.transit, 8) : kind === "shielded" ? short(dest.address, 10) + " in the shielded pool" : short(dest.address, 8);
+  b.disabled = true; busy = true;
   try {
-    say(out, "Opening the route for " + esc(amount) + " " + esc(asset) + " to the shielded pool…");
-    const r = await ask("/v1/route/open", { asset, amount, payer: byHand ? refund : W.address, shielded: dest.address, manual: byHand });
+    say(out, "Opening the swap for " + esc(amount) + " " + esc(asset) + "…");
+    const body = { asset, amount, payer: byHand ? refund : W.address, manual: byHand };
+    if (kind === "shielded") body.shielded = dest.address; else body.transit = kind === "bonsai" ? V.transit : dest.address;
+    const r = await ask("/v1/route/open", body), id = r.depositAddress;
+    if (kind === "bonsai") store.set("nu8.pending", { deposit: id, dest: dest.address, at: Date.now() });
+    const after = kind === "bonsai" && lastQuote ? BigInt(lastQuote.fees.nu8TransactionZat) : 0n, min = BigInt(r.arrive.atLeastZat) - after;
+    noteSwap(id, { asset, amount, kind, minZat: (min > 0n ? min : 0n).toString(), state: "opened" });
     if (byHand) {
-      const line = say(out, ok("Route open") + " · send exactly <b>" + esc(r.send.amount) + " " + esc(asset) + "</b> on Solana to ");
-      const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.title = "Copy"; cp.textContent = r.depositAddress;
-      cp.onclick = () => navigator.clipboard.writeText(r.depositAddress).then(() => { cp.textContent = "copied"; setTimeout(() => { cp.textContent = r.depositAddress; }, 1200); });
+      const line = say(out, ok("Swap open") + " · send exactly <b>" + esc(r.send.amount) + " " + esc(asset) + "</b> on Solana to ");
+      const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.title = "Copy"; cp.textContent = id;
+      cp.onclick = () => navigator.clipboard.writeText(id).then(() => { cp.textContent = "copied"; setTimeout(() => { cp.textContent = id; }, 1200); });
       line.appendChild(cp);
-      say(out, "before " + esc(new Date(r.deadline).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + ". At least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> is then paid to " + esc(short(dest.address, 10)) + " in the shielded pool. If the route does not go through, the bridge refunds " + esc(short(refund, 6)) + ".");
+      say(out, "before " + esc(new Date(r.deadline).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + ". At least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> is then paid to " + esc(where) + ". If the swap does not go through, the route refunds " + esc(short(refund, 6)) + ".");
     } else {
-      say(out, "Route open: at least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> will be paid to " + esc(short(dest.address, 10)) + " in the shielded pool. Your wallet now signs the deposit.");
+      say(out, "Swap open: at least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> will be paid to " + esc(where) + ". Your wallet now signs the deposit.");
       const sig = await sendOnSolana(r.transaction);
+      noteSwap(id, { state: "sent", sig });
       say(out, ok("Deposit sent on Solana") + ' · <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">' + esc(short(sig, 8)) + "</a>");
-      ask("/v1/route/sent", { depositAddress: r.depositAddress, signature: sig }).catch(() => {});
+      ask("/v1/route/sent", { depositAddress: id, signature: sig }).catch(() => {});
     }
-    const line = say(out, "Waiting for the route to pay…"); let st = null;
-    for (let i = 0; i < 150; i++) {
-      await wait(i < 5 ? 4000 : 8000);
-      try { st = await ask("/v1/route/status?deposit=" + r.depositAddress); } catch { continue; }
-      line.textContent = "Route: " + st.status.toLowerCase().replace(/_/g, " ") + "…";
-      if (st.done || st.failed) break;
-    }
-    if (st && st.done) line.innerHTML = ok("Paid into the shielded pool") + (st.zcashTransactions[0] ? " · " + zx(st.zcashTransactions[0], "mainnet") : "") + " · from here on, the amount and the address are hidden. Your Zcash wallet shows the coin after it syncs.";
-    else line.innerHTML = st && st.failed ? bad("The route did not go through (" + st.status + "). The bridge refunds the Solana address the route was opened with.") : bad("The route is taking long. It pays your shielded address when it completes: check your Zcash wallet later.");
+    await follow(id, kind, dest.address, out);
   } catch (e) { say(out, bad(e.message || "Stopped.")); }
-  finally { b.disabled = false; }
+  finally { b.disabled = false; busy = false; BAL = null; paintBalance(); }
 }
-// The same route without a wallet extension: the bridge gives a deposit address, and the deposit is a plain
-// transfer from any Solana wallet. The refund address is the only thing asked.
-async function moveByHand() {
-  const out = $("mout"), b = $("mmanb"), amount = $("mamt").value.trim().replace(",", "."), asset = $("mwith").value, refund = $("mref").value.trim();
-  out.innerHTML = "";
-  if ($("mto").value === "shielded") return moveShielded(out, b, amount, asset, true);
-  if (!V) { say(out, bad("Create a vault below first.") + " It makes the transit address the route pays, and the key that signs the NU8 transaction."); location.hash = "#vault"; return; }
-  const dest = destination(); if (!dest.ok) { say(out, bad(dest.reason)); return; }
-  if (!/^\d*\.?\d+$/.test(amount) || !(Number(amount) > 0)) { say(out, bad("Enter an amount first.")); return; }
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(refund)) { say(out, bad("Give the Solana address the route refunds to.")); return; }
-  b.disabled = true;
-  try {
-    say(out, "Opening the route for " + esc(amount) + " " + esc(asset) + "…");
-    const r = await ask("/v1/route/open", { asset, amount, payer: refund, transit: V.transit, manual: true });
-    store.set("nu8.pending", { deposit: r.depositAddress, dest: dest.address, at: Date.now() });
-    const line = say(out, ok("Route open") + " · send exactly <b>" + esc(r.send.amount) + " " + esc(asset) + "</b> on Solana to ");
-    const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.title = "Copy"; cp.textContent = r.depositAddress;
-    cp.onclick = () => navigator.clipboard.writeText(r.depositAddress).then(() => { cp.textContent = "copied"; setTimeout(() => { cp.textContent = r.depositAddress; }, 1200); });
-    line.appendChild(cp);
-    say(out, "before " + esc(new Date(r.deadline).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + ". At least <b>" + zec(r.arrive.atLeastZat) + " ZEC</b> is then paid to your transit address " + esc(short(V.transit, 8)) + ". If the route does not go through, the bridge refunds " + esc(short(refund, 6)) + ".");
-    await follow(r.depositAddress, dest.address, out);
-  } catch (e) { say(out, bad(e.message || "Stopped.")); }
-  finally { b.disabled = false; }
-}
-// Waits for the route, then for the coin, then writes the NU8 transaction.
-async function follow(deposit, dest, out) {
+// Waits for the route. For a Bonsai destination it then waits for the coin and writes the NU8 transaction.
+async function follow(deposit, kind, dest, out) {
   const line = say(out, "Waiting for the route to pay…"); let st = null;
   for (let i = 0; i < 150; i++) {
     await wait(i < 5 ? 4000 : 8000);
@@ -334,16 +379,22 @@ async function follow(deposit, dest, out) {
     line.textContent = "Route: " + st.status.toLowerCase().replace(/_/g, " ") + "…";
     if (st.done || st.failed) break;
   }
-  if (!st || !st.done) { line.innerHTML = st && st.failed ? bad("The route did not go through (" + st.status + "). The bridge refunds the Solana address the route was opened with.") : bad("The route is taking long. Come back later: the vault below finishes the move when the coin arrives."); if (st && st.failed) store.del("nu8.pending"); return; }
-  line.innerHTML = ok("Native ZEC paid on Zcash") + (st.zcashTransactions[0] ? " · " + zx(st.zcashTransactions[0], "mainnet") : "");
+  const paid = st && st.done && st.zcashTransactions[0] ? " · " + zx(st.zcashTransactions[0], "mainnet") : "";
+  if (st && st.failed) { noteSwap(deposit, { state: "failed" }); if (kind === "bonsai") store.del("nu8.pending"); line.innerHTML = bad("The swap did not go through (" + st.status + "). The route refunds the Solana address it was opened with."); return; }
+  if (!st || !st.done) { line.innerHTML = bad(kind === "bonsai" ? "The route is taking long. Come back later: the vault below finishes the swap when the coin arrives." : "The route is taking long. It pays your address when it completes: this page shows it in your swaps."); return; }
+  noteSwap(deposit, { state: "paid", ztx: st.zcashTransactions[0] || null, gotZat: kind === "bonsai" ? null : st.arrivedZat });
+  if (kind === "shielded") { line.innerHTML = ok("Paid into the shielded pool") + paid + " · from here on, the amount and the address are hidden. Your Zcash wallet shows the coin after it syncs."; return; }
+  if (kind === "transparent") { line.innerHTML = ok("Native ZEC paid to your t1 address") + paid + " · an ordinary key holds it: not post-quantum."; return; }
+  line.innerHTML = ok("Native ZEC paid on Zcash") + paid;
   const seen = say(out, "Waiting for a Zcash block to confirm the coin (about 75 seconds)…");
   for (let i = 0; i < 60; i++) {
     const c = await coinsOf(V.transit).catch(() => null);
     if (c && c.coins.length) { seen.innerHTML = ok("Coin confirmed on your transit address") + " · " + zec(c.coins.reduce((n, x) => n + x.value, 0n)) + " ZEC"; break; }
     await wait(12000);
-    if (i === 59) { seen.innerHTML = bad("The coin is not visible yet. The vault below finishes the move when it is."); return; }
+    if (i === 59) { seen.innerHTML = bad("The coin is not visible yet. The vault below finishes the swap when it is."); return; }
   }
-  await sweepTransit(dest, out);
+  const r = await sweepTransit(dest, out);
+  if (r) noteSwap(deposit, { state: "bonsai", btx: r.txid, gotZat: String(r.outputs[0].value) });
 }
 
 // ---- sign one here ------------------------------------------------------------------------------
@@ -403,8 +454,8 @@ async function refresh() {
   const main = H && H.mainnetProof && H.mainnetProof.transactions;
   if (main && main.length) for (const p of main) check("ok", "Written by this engine · mainnet", esc(p.step) + " · " + zx(p.txid, "mainnet"), API + "/v1/tx?txid=" + p.txid);
   else check("no", "Written by this engine · mainnet", "none recorded yet: the first move made through this page will be listed here", "");
-  const route = check(H && H.solanaRoute.open ? "ok" : "bad", "Route from Solana", H && H.solanaRoute.open ? "open · asking for a quote…" : "the route did not answer", API + "/v1/route/quote?asset=SOL&amount=0.05");
-  if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05").then((q) => { route.querySelector("span").innerHTML = "open · quote signed by the bridge at " + new Date(q.bridge.quotedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · 0.05 SOL lands as at least " + zec(q.nu8.landsInBonsaiAtLeastZat) + " ZEC in Bonsai, in about " + Math.round(q.seconds / 60) + " min"; }).catch((e) => { route.className = "c bad"; route.querySelector("span").textContent = e.message; });
+  const route = check(H && H.solanaRoute.open ? "ok" : "bad", "Quantum Swap", H && H.solanaRoute.open ? "open · asking for a quote…" : "the route did not answer", API + "/v1/swap/quote?from=SOL&amount=1");
+  if (H && H.solanaRoute.open) ask("/v1/swap/quote?from=SOL&amount=1").then((q) => { route.querySelector("span").innerHTML = "open · 1 SOL swaps to at least " + esc(q.to.minimum) + " ZEC behind Bonsai, in about " + Math.max(1, Math.round(q.seconds / 60)) + " min · quote signed by the route at " + new Date(q.bridge.quotedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · no protocol fee"; }).catch((e) => { route.className = "c bad"; route.querySelector("i").textContent = "×"; route.querySelector("span").textContent = e.message; });
   const sh = check(H && H.solanaRoute.open ? "ok" : "bad", "Route to the shielded pool", H && H.solanaRoute.open ? "asking for a quote…" : "the route did not answer", API + "/v1/route/quote?asset=SOL&amount=0.05&to=shielded");
   if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05&to=shielded").then((q) => { sh.querySelector("span").innerHTML = "open · 0.05 SOL lands shielded as at least " + zec(q.landing.landsAtLeastZat) + " ZEC · paid by the route, not written by this engine · no arrival recorded here yet"; }).catch((e) => { sh.className = "c bad"; sh.querySelector("span").textContent = e.message; });
   check("no", "Route paying tu1 directly", "not live: the route refuses NU8 addresses today, hence the transit address", "");
@@ -414,13 +465,13 @@ async function refresh() {
   check("ok", "Source", "the engine as it runs, the tests and the official vectors it passes", "source/");
   check("no", "Audit", "none", "");
   check(LINKS.ca ? "ok" : "no", "$NU8", LINKS.ca ? esc(LINKS.ca) : "not launched", "");
-  $("st-live").innerHTML = ["Verifying any NU8 transaction: id, auth digest, ECDSA and Bonsai signatures", "A Bonsai vault made and kept in your browser", "Writing and signing version 7 transactions on your device", "The route from Solana (SOL, USDC, ZEC) to your transit address", "The same route to a shielded address: the bridge accepts it and opens (new, first arrivals not recorded here yet)", "A relay that only carries transactions it has verified", "A Model Context Protocol endpoint: agents read the launchpad and prepare launches, trades and burns that their own wallet signs (new)"].map((t) => "<li>" + t + "</li>").join("");
+  $("st-live").innerHTML = ["Verifying any NU8 transaction: id, auth digest, ECDSA and Bonsai signatures", "A Bonsai vault made and kept in your browser", "Writing and signing version 7 transactions on your device", "Quantum Swap: SOL, USDC or ZEC on Solana into native ZEC, finished by your browser into Bonsai", "The same route to a shielded address: the bridge accepts it and opens (new, first arrivals not recorded here yet)", "A relay that only carries transactions it has verified", "A Model Context Protocol endpoint: agents read the launchpad and prepare launches, trades and burns that their own wallet signs (new)"].map((t) => "<li>" + t + "</li>").join("");
 }
 function statics() {
   $("f-health").href = API + "/v1/health"; $("l-open").href = API + "/v1/openapi.json";
   $("c-verify").textContent = "curl \"" + API + "/v1/tx?txid=<id>\"\n\n{\n  \"nu8\": true, \"version\": 7,\n  \"bonsai\": { \"inputs\": 5, \"outputs\": 1, \"flow\": \"within Bonsai\" },\n  \"recomputed\": { \"txidMatches\": true, \"authDigestMatches\": true },\n  \"signatures\": { \"allValid\": true, \"inputs\": [\n    { \"kind\": \"bonsai\", \"verdict\": \"valid\", \"signatureBytes\": 7812 }, …\n  ] }\n}\n\n# add &network=testnet for testnet, &raw=1 for the bytes";
   $("c-build").textContent = "import * as nu8 from\n  \"" + location.origin + (local ? location.pathname.replace(/[^/]*$/, "") : "/") + "assets/engine.js\";\n\nconst seed = nu8.seedFromWords(words);\nconst vault = nu8.bonsaiKey(seed);        // tu1… (ZIP 333)\nconst transit = nu8.transitKey(seed);     // t1…\n\nconst api = \"" + API + "\";\nconst { coins, height } = await (await fetch(\n  api + \"/v1/coins?address=\" + transit.address)).json();\nconst plan = nu8.plan({ coins, height, sweep: true,\n  pay: [{ address: vault.address }] });\n// signs, then verifies its own work\nconst tx = nu8.signAll(plan, { transit });\n\nawait fetch(api + \"/v1/broadcast\", { method: \"POST\",\n  headers: { \"content-type\": \"application/json\" },\n  body: JSON.stringify({ hex: tx.hex }) });";
-  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: its deposit address and the unsigned deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."], ["POST", "/rpc", "Zcash NU8 over JSON-RPC: a node's method names, and the engine's own."], ["POST", "/mcp", "The same engine as Model Context Protocol tools, for agents."]];
+  const R = [["GET", "/v1/health", "What runs and what does not, read live."], ["GET", "/v1/network", "Chain tip, NU8 status, what moved into Bonsai."], ["GET", "/v1/tx", "Decode a transaction, recompute its id, verify each signature."], ["POST", "/v1/tx/decode", "The same from raw bytes."], ["GET", "/v1/address", "Read any Zcash address, tu1 and zu1 included."], ["GET", "/v1/coins", "Unspent coins of a transparent or Bonsai address."], ["GET", "/v1/fee", "The ZIP 317 fee of a transaction shape."], ["POST", "/v1/broadcast", "Relay a signed NU8 transaction, after verifying it."], ["GET", "/v1/swap/quote", "Quantum Swap: estimate, minimum, rate, for a swap from Solana."], ["GET", "/v1/route/quote", "From Solana: what would land in Bonsai."], ["POST", "/v1/route/open", "Open the route: its deposit address and the unsigned deposit."], ["GET", "/v1/route/status", "Where a route is."], ["GET", "/v1/proof", "Transactions this engine wrote that a network accepted."], ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."], ["GET", "/v1/openapi.json", "The same list, for machines."], ["POST", "/rpc", "Zcash NU8 over JSON-RPC: a node's method names, and the engine's own."], ["POST", "/mcp", "The same engine as Model Context Protocol tools, for agents."]];
   $("routes").innerHTML = R.map((r) => "<div><i>" + r[0] + "</i><b>" + r[1] + "</b><span>" + r[2] + "</span></div>").join("");
   if (LINKS.x) { $("x").href = LINKS.x; $("x").target = "_blank"; $("x").rel = "noopener"; }
   if (LINKS.github) { $("gh").href = LINKS.github; $("gh").target = "_blank"; $("gh").rel = "noopener"; }
@@ -466,25 +517,27 @@ ask("/v1/pad").then((p) => {
 ask("/v1/pad/stats").then((s) => { $("pd-coins").textContent = num(s.vaults); $("pd-zec").textContent = zec(s.zecInVaultsZat) + " ZEC"; $("pd-nu8").textContent = s.tokenVaultZat == null ? "–" : zec(s.tokenVaultZat) + " ZEC"; }).catch(() => {});
 $("wallet").onclick = chooseWallet; $("pickx").onclick = () => $("pick").close(); $("wordsx").onclick = () => { $("wordsd").close(); $("wordsout").innerHTML = ""; };
 $("vf").onsubmit = verify; $("demo").onclick = demo;
-$("mamt").oninput = estimate; $("mwith").onchange = estimate; $("mto").onchange = estimate; $("mf").onsubmit = move;
+$("mamt").oninput = estimate; $("mwith").onchange = () => { estimate(); paintBalance(); }; $("mto").onchange = estimate; $("mf").onsubmit = (e) => { e.preventDefault(); swap(false); };
+for (const b of document.querySelectorAll(".pct button")) b.onclick = () => share(Number(b.dataset.pct));
+new IntersectionObserver((seen) => { swapInView = seen.some((x) => x.isIntersecting); if (swapInView && !lastQuote) estimate(); }, { rootMargin: "200px" }).observe($("swap"));
 $("mman").onclick = () => { const box = $("mmanbox"); box.hidden = !box.hidden; $("mman").setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("mref").focus(); };
-$("mmanb").onclick = moveByHand;
+$("mmanb").onclick = () => swap(true);
 $("vnew").onclick = () => makeVault(E.newWords());
 $("vimp").onclick = () => { const l = $("vwordsl"); if (l.hidden) { l.hidden = false; $("vwordsin").focus(); return; } const w = $("vwordsin").value.trim().toLowerCase().split(/\s+/).join(" "); if (!E.wordsAreValid(w)) { say($("vout"), bad("These are not twenty-four valid words."), true); return; } makeVault(w); };
 $("v-send").onclick = () => { $("v-sendf").hidden = !$("v-sendf").hidden; };
 $("v-sendf").onsubmit = sendFromBonsai;
 $("v-words").onclick = async () => { const k = await unlocked(); if (k) showWords(k.words); };
 $("v-forget").onclick = () => { if (confirm("Remove the vault from this browser? Without the twenty-four words, its coins are lost.")) { store.del("nu8.vault"); store.del("nu8.pending"); V = null; K = null; $("vout").innerHTML = ""; paintVault(); } };
-$("v-sweep").onclick = async () => { const out = $("vout"), b = $("v-sweep"), pending = store.get("nu8.pending"); b.disabled = true; say(out, "Moving the transit coin into Bonsai…", true); try { await sweepTransit((pending && pending.dest) || V.bonsai, out); } catch (e) { say(out, bad(e.message)); } finally { b.disabled = false; } };
+$("v-sweep").onclick = async () => { const out = $("vout"), b = $("v-sweep"), pending = store.get("nu8.pending"); b.disabled = true; say(out, "Moving the transit coin into Bonsai…", true); try { const r = await sweepTransit((pending && pending.dest) || V.bonsai, out), s = swaps().find((x) => x.kind === "bonsai" && x.state !== "bonsai" && x.state !== "failed"); if (r && s) noteSwap(s.id, { state: "bonsai", btx: r.txid, gotZat: String(r.outputs[0].value) }); } catch (e) { say(out, bad(e.message)); } finally { b.disabled = false; } };
 document.addEventListener("click", (e) => { const id = e.target && e.target.dataset && e.target.dataset.verify; if (id) { $("vtx").value = id; $("vnet").value = "mainnet"; verify(); } });
 
-statics(); agents(); paintWallet(); paintVault();
+statics(); agents(); paintWallet(); paintVault(); paintPath(); paintSwaps(); refreshSwaps();
 const wanted = new URLSearchParams(location.search);
 $("vtx").value = /^[0-9a-f]{64}$/.test(wanted.get("tx") || "") ? wanted.get("tx") : SAMPLE;
 if (wanted.get("net") === "testnet") $("vnet").value = "testnet";
 refresh().then(() => { if (wanted.get("tx")) { location.hash = "#verify"; verify(); } });
-// a move left unfinished: pick it up where it stopped
+// a swap left unfinished: pick it up where it stopped
 const pending = store.get("nu8.pending");
-if (pending && V && Date.now() - pending.at < 6 * 3600_000) say($("mout"), 'A move was left unfinished. If the coin shows on your transit address in the vault below, press "finish: transit to bonsai".', true);
+if (pending && V && Date.now() - pending.at < 6 * 3600_000) say($("mout"), 'A swap was left unfinished. If the coin shows on your transit address in the vault below, press "finish: transit to bonsai".', true);
 // reconnect quietly to the wallet used last time
 setTimeout(() => { const name = store.get("nu8.wallet") || "", w = wallets.find((x) => x.name === name); if (w && !W) w.features["standard:connect"].connect({ silent: true }).then((o) => { const a = (o.accounts && o.accounts[0]) || w.accounts[0]; if (a) { W = { wallet: w, account: a, address: a.address }; paintWallet(); } }).catch(() => {}); }, 600);

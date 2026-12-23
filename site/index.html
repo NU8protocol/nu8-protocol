@@ -25,7 +25,7 @@
     <li><a href="pad.html" class="hot">launchpad</a></li>
     <li><a href="#agents">agents</a></li>
     <li><a href="#verify">verify</a></li>
-    <li><a href="#move">move</a></li>
+    <li><a href="#swap">swap</a></li>
     <li><a href="#vault">vault</a></li>
     <li><a href="#bonsai">bonsai</a></li>
     <li><a href="docs.html">api</a></li>
@@ -42,7 +42,7 @@
   <div class="copy">
     <h1>The first Zcash NU8 transaction protocol on Solana.</h1>
     <p class="lead"><b>Post-quantum Zcash from a Solana wallet</b>, where one signature turns SOL, USDC or ZEC into native Zcash, your browser writes the NU8 transaction itself, and the coins land behind a Bonsai signature, with no account, no custody and no key held by anyone but you.</p>
-    <div class="cta"><a class="btn p" href="#move">move to bonsai</a><a class="btn" href="#verify">verify a transaction</a><a class="btn" href="pad.html">launchpad</a></div>
+    <div class="cta"><a class="btn p" href="#swap">quantum swap</a><a class="btn" href="#verify">verify a transaction</a><a class="btn" href="pad.html">launchpad</a></div>
     <div class="tags"><span><i>■</i>post-quantum · bonsai</span><span><i>■</i>anonymous · no account</span><span><i>■</i>shielded · zero-knowledge</span><span><i>■</i>real zec</span><span><i>■</i>keys stay in your browser</span></div>
   </div>
   <div class="stage">
@@ -113,30 +113,56 @@
   </div>
 </section>
 
-<section id="move" class="two" aria-labelledby="move-h">
-  <div>
-    <h2 id="move-h">Move to Bonsai from Solana</h2>
-    <p class="tx">Spend SOL, USDC or ZEC from a Solana wallet and receive native ZEC in a Bonsai output on Zcash. The route takes about two minutes; your browser then needs one Zcash block to see the coin and writes the NU8 transaction.</p>
-    <p class="tx dim">Keep this page open until the last line. If it closes, the coin waits on your transit address and the vault below finishes the move. The route moves about 0.0014 ZEC or more and keeps a fixed cost near 0.0003 ZEC. Not audited: start small.</p>
-    <p class="tx dim"><b class="new">new</b> Or land shielded: choose <b>a shielded address</b> and the route pays your ZEC into Zcash's shielded pool, where zero-knowledge proofs hide amounts and addresses. No vault is needed. The route publishes the amount and the destination of that one payment; privacy starts once the coin is in the pool. The route writes that transaction, not this engine, and the shielded pool is not post-quantum yet.</p>
+<section id="swap" aria-labelledby="swap-h">
+  <span id="move" aria-hidden="true"></span>
+  <div class="sh"><h2 id="swap-h">Quantum Swap</h2><span class="src">sol · usdc · zec on solana → native zec · bonsai, zip 274</span></div>
+  <p class="tx wide">Swap SOL, USDC or ZEC from a Solana wallet into native ZEC that ends behind Bonsai, the post-quantum signature of NU8. One signature on Solana; your browser writes the Zcash side itself. No account, no fee from this protocol, no key held by anyone but you.</p>
+  <div class="swap">
+    <form class="sw" id="mf">
+      <div class="leg">
+        <div class="lh"><span>you pay</span><span id="sbal">no wallet connected</span></div>
+        <div class="lr">
+          <input id="mamt" value="1" placeholder="0" inputmode="decimal" autocomplete="off" aria-label="Amount to pay" required>
+          <select id="mwith" aria-label="Pay with"><option>SOL</option><option>USDC</option><option value="ZEC">ZEC · on solana</option></select>
+        </div>
+        <div class="pct" role="group" aria-label="Share of your balance"><button type="button" data-pct="25">25%</button><button type="button" data-pct="50">50%</button><button type="button" data-pct="75">75%</button><button type="button" data-pct="100">max</button></div>
+      </div>
+      <div class="arr" aria-hidden="true">↓</div>
+      <div class="leg">
+        <div class="lh"><span>you receive</span><span>estimated</span></div>
+        <div class="lr"><output id="sget" for="mamt mwith mto">–</output><div class="tok"><b>ZEC</b><small>native · zcash</small></div></div>
+      </div>
+      <label>lands in <select id="mto"><option value="vault">my Bonsai vault · post-quantum</option><option value="other">another tu1 address · post-quantum</option><option value="shielded">a shielded address · private</option><option value="t1">a t1 address · ordinary key</option></select></label>
+      <label id="mdestl" hidden>bonsai address <input id="mdest" placeholder="tu1…" autocomplete="off" spellcheck="false"></label>
+      <label id="mshl" hidden>shielded address <input id="msh" placeholder="u1… (shielded only, from a Zcash wallet)" autocomplete="off" spellcheck="false"></label>
+      <label id="mt1l" hidden>t1 address <input id="mt1" placeholder="t1…" autocomplete="off" spellcheck="false"></label>
+      <div class="est" id="mest"></div>
+      <button class="btn p" id="mb">swap</button>
+      <button class="lnk" id="mman" type="button" aria-expanded="false" aria-controls="mmanbox">no wallet in this browser? send the deposit yourself</button>
+      <div id="mmanbox" hidden>
+        <label>refund address on solana <input id="mref" placeholder="where the route refunds if it does not go through" autocomplete="off" spellcheck="false"></label>
+        <button class="btn" id="mmanb" type="button">get a deposit address</button>
+      </div>
+      <div class="out" id="mout" aria-live="polite"></div>
+    </form>
+    <div class="swside">
+      <div class="box plain" aria-live="polite">
+        <div class="kv"><span>minimum received</span><b id="q-min">–</b></div>
+        <div class="kv"><span>rate</span><b id="q-rate">–</b></div>
+        <div class="kv"><span>nu8 protocol fee</span><b>none</b></div>
+        <div class="kv"><span>route and network costs</span><b>in the rate</b></div>
+        <div class="kv"><span>nu8 transaction fee</span><b id="q-fee">–</b></div>
+        <div class="kv"><span>route time</span><b id="q-time">–</b></div>
+        <div class="kv"><span>new quote in</span><b id="q-next">–</b></div>
+      </div>
+      <ol class="path" id="spath"></ol>
+    </div>
   </div>
-  <form class="box" id="mf">
-    <div class="row">
-      <label>amount <input id="mamt" placeholder="0.05" inputmode="decimal" required></label>
-      <label>pay with <select id="mwith"><option>SOL</option><option>USDC</option><option>ZEC</option></select></label>
-    </div>
-    <label>to <select id="mto"><option value="vault">my Bonsai vault</option><option value="other">another tu1 address</option><option value="shielded">a shielded address · private</option></select></label>
-    <label id="mdestl" hidden>bonsai address <input id="mdest" placeholder="tu1…" autocomplete="off" spellcheck="false"></label>
-    <label id="mshl" hidden>shielded address <input id="msh" placeholder="u1… (shielded only, from a Zcash wallet)" autocomplete="off" spellcheck="false"></label>
-    <div class="est" id="mest">Enter an amount to see what lands.</div>
-    <button class="btn p" id="mb">move it</button>
-    <button class="lnk" id="mman" type="button" aria-expanded="false" aria-controls="mmanbox">no wallet in this browser? send the deposit yourself</button>
-    <div id="mmanbox" hidden>
-      <label>refund address on solana <input id="mref" placeholder="where the route refunds if it does not go through" autocomplete="off" spellcheck="false"></label>
-      <button class="btn" id="mmanb" type="button">get a deposit address</button>
-    </div>
-    <div class="out" id="mout" aria-live="polite"></div>
-  </form>
+  <div class="mine" id="smine" hidden>
+    <div class="sh"><h3>Your swaps</h3><span class="src">kept in this browser only</span></div>
+    <div id="slist"></div>
+  </div>
+  <p class="tx dim wide">Keep this page open until the last line. If it closes, the coin waits on your transit address and the vault below finishes it; the same twenty-four words recover it from any browser. A swap carries about 0.0014 ZEC or more and at most 500 USD. NEAR Intents fills the swap and learns your Solana address and where it pays on Zcash. The route does not pay NU8 addresses yet, so a coin bound for Bonsai passes one transit address first. Bonsai and this engine are new and not audited: start small.</p>
 </section>
 
 <section id="vault" class="two" aria-labelledby="vault-h">
@@ -237,7 +263,8 @@
   <details><summary>Is it private?</summary><p>No account, no API key and no email: a wallet signature is all it takes. A Bonsai output is transparent, so amounts and addresses are public on Zcash: post-quantum is about who can spend a coin, not who can see it. For privacy, choose a shielded address as the destination: the coin lands in Zcash's shielded pool, where zero-knowledge proofs hide amounts and addresses. The Solana deposit and the route's payment into the pool stay public; what happens inside the pool does not.</p></details>
   <details><summary>Bonsai or shielded?</summary><p>They protect different things, and today you choose one. Bonsai protects the signature against a quantum computer and leaves the coin in the open. The shielded pool hides the coin with zero-knowledge proofs, and its signatures are not post-quantum yet. Zcash has said a post-quantum shielded pool comes next.</p></details>
   <details><summary>Is the launchpad non-custodial too?</summary><p>No. A coin launched here gets a wallet on Solana and a vault on Zcash made for it alone, and this server holds their keys: it has to, to claim the coin's fees, turn them into ZEC and pay the people who burn. The vault's address and balance are public, so anyone can check what it holds. It is not audited.</p></details>
-  <details><summary>Where are my keys?</summary><p>For the move to Bonsai, in your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
+  <details><summary>What does Quantum Swap do?</summary><p>It swaps SOL, USDC or ZEC held on Solana into native ZEC. NEAR Intents fills the swap; this protocol adds no fee and never holds the coins. What is post-quantum is where the coin ends: an output only a Bonsai signature can spend, written by your browser. The swap itself, its amounts and your addresses are public, and the transit step uses an ordinary key for about one block. You can also land in the shielded pool (private, not post-quantum) or on a plain t1 address.</p></details>
+  <details><summary>Where are my keys?</summary><p>For a swap into Bonsai, in your browser. The twenty-four words are encrypted with your password and kept in this browser's storage; signing happens on your device. The server reads the chain, verifies and relays. It holds no key and never receives one.</p></details>
   <details><summary>Why a transit address?</summary><p>The Solana route pays ordinary Zcash addresses and refuses NU8 ones today. So it pays a transparent address made from your words, and your browser moves the coin into Bonsai in the next block. The day the route pays <code>tu1</code> addresses, this stop goes away.</p></details>
   <details><summary>Can I restore my vault elsewhere?</summary><p>The Bonsai key follows ZIP 333 and the transit key is the first BIP 44 address of the same words, so a wallet that follows the same rules should find both. We have checked our derivation against the official test vectors, not yet against another wallet's restore.</p></details>
 </section>

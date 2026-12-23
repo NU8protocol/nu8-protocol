@@ -24,6 +24,7 @@ $NU8 contract address: %%CA%%
 - GET %%ORIGIN%%/api/v1/proof  lists transactions this engine wrote and signed that a Zcash network accepted.
 - GET %%ORIGIN%%/api/v1/address?address=<tu1…|zu1…|u1…|t1…>  reads any Zcash address, NU8 forms included.
 - GET %%ORIGIN%%/api/v1/route/quote?asset=SOL&amount=0.05  what a Solana payment lands as in Bonsai.
+- GET %%ORIGIN%%/api/v1/swap/quote?from=SOL&amount=1  Quantum Swap: the same route read as a swap (estimate, minimum, rate).
 - The page itself: a "sign with bonsai in this browser" button writes and signs a version 7 transaction on the visitor's
   device (a sample coin, never sent), and the verifier re-checks every transaction in the browser.
 
@@ -37,6 +38,8 @@ GET  /api/v1/address         read an address
 GET  /api/v1/coins           unspent coins of a transparent or Bonsai address
 GET  /api/v1/fee             ZIP 317 fee of a shape
 POST /api/v1/broadcast       relay a signed version 7 transaction {"hex"}; refused unless every signature verifies
+GET  /api/v1/swap/quote      Quantum Swap: estimate, minimum received, rate and fees of a swap {from: SOL|USDC|ZEC, amount, to: bonsai|shielded|transparent}; opens nothing
+GET  /api/v1/swap/balance    what a Solana wallet can spend in a swap {address}
 GET  /api/v1/route/quote     Solana to ZEC quote; add to=shielded for the shielded pool
 POST /api/v1/route/open      opens the route, returns its deposit address and an unsigned Solana deposit {"asset","amount","payer","transit"}; with "manual": true, the address alone, for a transfer from any wallet; with "shielded": "u1…" in place of "transit", the route pays that shielded address
 GET  /api/v1/route/status    where a route is {deposit}

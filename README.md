@@ -38,6 +38,21 @@ Bonsai outputs NU8 introduced, and a route that funds them from a Solana wallet.
 The server holds no key and no funds. The stop on a transparent address exists because the route does not pay NU8
 addresses yet.
 
+## Quantum Swap
+
+The page's swap is that same move, read as a swap: pay SOL, USDC or ZEC on Solana, receive native ZEC.
+`GET /v1/swap/quote?from=SOL&amount=1&to=bonsai` returns the estimate, the minimum received, the rate, the fees and
+what the destination protects; `GET /v1/swap/balance?address=` reads what a Solana wallet can spend. A quote opens
+nothing. The swap itself is opened with `POST /v1/route/open`, and the numbers are shaped in `lib/swap.mjs`.
+
+Three destinations: `bonsai` (the browser finishes into an output only a Bonsai signature can spend), `shielded`
+(below) and `transparent` (a plain `t1` address, nothing follows). This protocol adds no fee: the route's spread is in
+the rate, and a swap into Bonsai also pays the ZIP 317 fee of its NU8 transaction.
+
+What "quantum" means here, and only this: the coin ends behind a post-quantum spending signature. The swap is filled
+by NEAR Intents, its amounts and addresses are public, and the transit step holds the coin under an ordinary ECDSA key
+until the browser has moved it. A swap that ends shielded or on a `t1` address is not post-quantum.
+
 ## The shielded destination
 
 The same route can pay a shielded address instead: give `shielded` (a mainnet `u1` address with an Orchard receiver and

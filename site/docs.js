@@ -23,7 +23,9 @@ const GROUPS = [
     ["GET", "/v1/proof", "Transactions this engine wrote that a Zcash network accepted."],
     ["GET", "/v1/spec", "The NU8 and Bonsai numbers the engine implements."],
   ]],
-  ["From Solana to Zcash", "Price and open the route that turns SOL, USDC or ZEC on Solana into native ZEC.", [
+  ["From Solana to Zcash", "Quantum Swap: price and open the swap that turns SOL, USDC or ZEC on Solana into native ZEC.", [
+    ["GET", "/v1/swap/quote", "A swap's numbers: estimate, minimum received, rate, fees, what the destination protects. from, amount, to=bonsai, shielded or transparent."],
+    ["GET", "/v1/swap/balance", "What a Solana wallet can spend in a swap: SOL, USDC, ZEC on Solana. address."],
     ["GET", "/v1/route/quote", "What would land, behind Bonsai or shielded. asset, amount, to=shielded."],
     ["POST", "/v1/route/open", "Open the route: its deposit address and an unsigned Solana deposit. asset, amount, payer, transit or shielded, manual."],
     ["POST", "/v1/route/sent", "Tell the route its deposit left. depositAddress, signature."],
@@ -61,6 +63,7 @@ const TRY = [
   ["What runs right now", "GET", "/v1/health"],
   ["Zcash tip and Bonsai flows", "GET", "/v1/network"],
   ["Verify a mainnet transaction with five Bonsai signatures", "GET", "/v1/tx?txid=" + SAMPLE],
+  ["Quantum Swap: 1 SOL into native ZEC behind Bonsai", "GET", "/v1/swap/quote?from=SOL&amount=1"],
   ["Price 0.05 SOL into Bonsai", "GET", "/v1/route/quote?asset=SOL&amount=0.05"],
   ["Price 0.05 SOL into the shielded pool", "GET", "/v1/route/quote?asset=SOL&amount=0.05&to=shielded"],
   ["The fee of one move into Bonsai", "GET", "/v1/fee?legacyInputs=1&bonsaiOutputs=1"],
@@ -110,7 +113,7 @@ function paint() {
   $("c-verify").textContent = 'const r = await fetch(\n  "' + API + '/v1/tx?txid=" + txid);\nconst tx = await r.json();\n\ntx.nu8                       // true: a version 7 transaction\ntx.recomputed.txidMatches    // the id, recomputed from the bytes\ntx.signatures.allValid       // every ECDSA and Bonsai signature\ntx.bonsai                    // { inputs, outputs, flow }';
   $("c-launch").textContent = 'const r = await fetch("' + API + '/v1/pad/coins", {\n  method: "POST",\n  headers: { "content-type": "application/json" },\n  body: JSON.stringify({\n    name: "Nightjar", symbol: "NJAR",\n    image: "data:image/png;base64,…",\n    payWith: "wallet",\n    payer: wallet, devSolAddress: wallet,\n    devZecAddress: "t1… or tu1…"   // 20% of the fees, in ZEC\n  })\n});\nconst { coinId, mint, vault, launch } = await r.json();\n// launch.transaction: sign it with the wallet, send it.\n// The coin\'s fees then go to `vault`, a tu1 address on Zcash.';
   $("c-error").textContent = 'HTTP 400\n{\n  "error": "bad-txid",\n  "message": "Give a transaction id: 64 hexadecimal characters."\n}\n\n400 bad input · 404 not found · 409 would fail on chain\n413 body over 800,000 bytes · 429 slow-down · 503 not open';
-  const L = [["reads (every GET)", "90"], ["route quotes", "20"], ["routes opened", "5"], ["Zcash transactions relayed", "6"], ["Solana transactions relayed", "6"], ["coins created", "4"], ["trades and launches built", "20"], ["burns built or submitted", "12"], ["MCP messages", "60"], ["RPC calls", "120"]];
+  const L = [["reads (every GET)", "90"], ["route quotes", "20"], ["swap quotes", "30"], ["routes opened", "5"], ["Zcash transactions relayed", "6"], ["Solana transactions relayed", "6"], ["coins created", "4"], ["trades and launches built", "20"], ["burns built or submitted", "12"], ["MCP messages", "60"], ["RPC calls", "120"]];
   $("limits").innerHTML = L.map(([k, v]) => '<div class="kv"><span>' + esc(k) + "</span><b>" + v + " per minute</b></div>").join("");
   $("notthere").innerHTML = ["No stream and no webhook: ask again to see a change.", "No shielded transaction is written by this engine. The shielded route is paid by the bridge.", "No trading through the API once a coin has left its curve.", "No Zcash node of our own behind the RPC: chain reads come from public Zcash sources and are kept a few seconds.", "No signing for you. Every route that moves funds returns a transaction for your own wallet.", "The launchpad is custody: the server holds each coin's wallet and vault. Not audited."].map((t) => "<li>" + esc(t) + "</li>").join("");
   copies($("a-rpc"), API + "/rpc");
