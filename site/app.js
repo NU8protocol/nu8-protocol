@@ -250,7 +250,7 @@ function estimate() {
   paintPath(); $("mest").textContent = "";
   if (!goodAmount(amountNow())) { clearQuote(); return; }
   if (!swapInView) return;   // the first quote is asked when the swap comes on screen
-  $("q-next").textContent = "asking…";
+  quoteAt = 0; $("q-next").textContent = "asking…";
   estTimer = setTimeout(quoteNow, 450);
 }
 // The price right now, from the route. Asked again every thirty seconds while the swap is on screen.
