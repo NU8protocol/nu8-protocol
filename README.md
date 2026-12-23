@@ -53,6 +53,13 @@ What "quantum" means here, and only this: the coin ends behind a post-quantum sp
 by NEAR Intents, its amounts and addresses are public, and the transit step holds the coin under an ordinary ECDSA key
 until the browser has moved it. A swap that ends shielded or on a `t1` address is not post-quantum.
 
+What this engine does to keep a swap short. The price is asked when the page opens, so it is on screen before the
+swap is; the same quote asked again within a few seconds is shared (one request to the route, and a short cache at
+the network's edge). While a swap runs, the page asks the route every 2 seconds and, for Bonsai, watches the transit
+address at the same time from the moment the route has the deposit: the NU8 transaction is written as soon as the
+coin is confirmed, without waiting for the route to report it. Each finished swap shows how long it took. What this
+does not shorten: the route's own work and the Zcash block that confirms the coin.
+
 ## The shielded destination
 
 The same route can pay a shielded address instead: give `shielded` (a mainnet `u1` address with an Orchard receiver and

@@ -249,17 +249,27 @@ function estimate() {
   $("mb").textContent = { vault: "swap", other: "swap", shielded: "swap · shielded", t1: "swap · to t1" }[pick];
   paintPath(); $("mest").textContent = "";
   if (!goodAmount(amountNow())) { clearQuote(); return; }
-  if (!swapInView) return;   // the first quote is asked when the swap comes on screen
   quoteAt = 0; $("q-next").textContent = "asking…";
-  estTimer = setTimeout(quoteNow, 450);
+  estTimer = setTimeout(quoteNow, 150);
 }
-// The price right now, from the route. Asked again every thirty seconds while the swap is on screen.
+// One request per question: the swap and the checks further down share the same answer for a few seconds.
+const quotes = new Map();
+function swapQuote(asset, amount, to) {
+  const path = "/v1/swap/quote?from=" + asset + "&amount=" + amount + "&to=" + to, hit = quotes.get(path);
+  if (hit && Date.now() - hit.at < 3000) return hit.value;
+  const value = ask(path); quotes.set(path, { at: Date.now(), value });
+  value.catch(() => quotes.delete(path));
+  return value;
+}
+const took = (s) => (s >= 60 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s" : s + " s");
+// The price right now, from the route. Asked when the page opens, so it is there before the swap is on
+// screen, then again every thirty seconds while the swap is on screen.
 async function quoteNow() {
   const amount = amountNow(), asset = $("mwith").value, to = toKind(), n = ++quoteSeq;
   if (!goodAmount(amount)) return;
   asking++;
   try {
-    const q = await ask("/v1/swap/quote?from=" + asset + "&amount=" + amount + "&to=" + to);
+    const q = await swapQuote(asset, amount, to);
     if (n !== quoteSeq) return;
     lastQuote = q; quoteAt = Date.now();
     $("sget").textContent = q.enough ? q.to.estimated : "–";
@@ -314,8 +324,9 @@ function paintSwaps() {
   const link = (id) => (id ? '<a href="https://mainnet.zcashexplorer.app/transactions/' + esc(id) + '" target="_blank" rel="noopener">' : "");
   $("slist").innerHTML = all.map((s) => {
     const stale = s.state === "opened" && Date.now() - s.at > 96 * 3600_000;
-    const state = s.state === "bonsai" ? ok("behind bonsai")
-      : s.state === "paid" ? ok(s.kind === "bonsai" ? "paid on zcash · the vault finishes it" : s.kind === "shielded" ? "paid into the shielded pool" : "paid on zcash")
+    const time = s.took ? " · " + took(s.took) : "";
+    const state = s.state === "bonsai" ? ok("behind bonsai" + time)
+      : s.state === "paid" ? ok(s.kind === "bonsai" ? "paid on zcash · the vault finishes it" : (s.kind === "shielded" ? "paid into the shielded pool" : "paid on zcash") + time)
       : s.state === "failed" ? bad("did not go through · the route refunds") : esc(stale ? "never funded · expired" : s.state === "sent" ? "deposit sent · the route is working" : "waiting for the deposit");
     const links = [s.sig && '<a href="https://solscan.io/tx/' + esc(s.sig) + '" target="_blank" rel="noopener">solana</a>', s.ztx && link(s.ztx) + "zcash</a>", s.btx && link(s.btx) + "bonsai</a>", s.btx && '<a href="#verify" data-verify="' + esc(s.btx) + '">verify</a>'].filter(Boolean).join(" · ");
     return '<div class="srow"><span>' + esc(new Date(s.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</span><span><b>" + esc(s.amount) + " " + esc(s.asset) + "</b> → " + (s.gotZat ? "<b>" + zec(s.gotZat) + " ZEC</b>" : "at least " + zec(s.minZat) + " ZEC") + "</span><span>" + state + "</span><span>" + links + "</span></div>";
@@ -366,35 +377,45 @@ async function swap(byHand) {
       say(out, ok("Deposit sent on Solana") + ' · <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">' + esc(short(sig, 8)) + "</a>");
       ask("/v1/route/sent", { depositAddress: id, signature: sig }).catch(() => {});
     }
-    await follow(id, kind, dest.address, out);
+    await follow(id, kind, dest.address, out, byHand ? 0 : Date.now());
   } catch (e) { say(out, bad(e.message || "Stopped.")); }
   finally { b.disabled = false; busy = false; BAL = null; paintBalance(); }
 }
-// Waits for the route. For a Bonsai destination it then waits for the coin and writes the NU8 transaction.
-async function follow(deposit, kind, dest, out) {
-  const line = say(out, "Waiting for the route to pay…"); let st = null;
-  for (let i = 0; i < 150; i++) {
-    await wait(i < 5 ? 4000 : 8000);
-    try { st = await ask("/v1/route/status?deposit=" + deposit); } catch { continue; }
-    line.textContent = "Route: " + st.status.toLowerCase().replace(/_/g, " ") + "…";
+// Waits for the route, asking every two seconds. For a Bonsai destination the transit address is watched at
+// the same time, from the moment the route has the deposit: the NU8 transaction is written as soon as the
+// coin is there, without waiting for the route to say it has finished. `from` is when the deposit left.
+async function follow(deposit, kind, dest, out, from) {
+  const line = say(out, "Waiting for the route to pay…"), bonsai = kind === "bonsai"; let st = null, coin = null;
+  const key = (c) => c.txid + ":" + c.index, fresh = (c) => c && c.coins.find((x) => !had.has(key(x)));
+  const had = new Set(bonsai ? ((await coinsOf(V.transit).catch(() => null)) || { coins: [] }).coins.map(key) : []);
+  const clock = () => (from ? Math.max(1, Math.round((Date.now() - from) / 1000)) : 0);
+  for (let i = 0; i < 400 && !coin; i++) {
+    await wait(i < 150 ? 2000 : 5000);
+    const [s, c] = await Promise.all([ask("/v1/route/status?deposit=" + deposit).catch(() => null), bonsai && st && st.status !== "PENDING_DEPOSIT" ? coinsOf(V.transit).catch(() => null) : null]);
+    if (s) st = s;
+    if (!st) continue;
+    if (!from && st.status !== "PENDING_DEPOSIT") from = Date.now();
+    coin = fresh(c) || null;
+    line.textContent = "Route: " + st.status.toLowerCase().replace(/_/g, " ") + (from ? " · " + took(clock()) : "") + "…";
     if (st.done || st.failed) break;
   }
-  const paid = st && st.done && st.zcashTransactions[0] ? " · " + zx(st.zcashTransactions[0], "mainnet") : "";
-  if (st && st.failed) { noteSwap(deposit, { state: "failed" }); if (kind === "bonsai") store.del("nu8.pending"); line.innerHTML = bad("The swap did not go through (" + st.status + "). The route refunds the Solana address it was opened with."); return; }
-  if (!st || !st.done) { line.innerHTML = bad(kind === "bonsai" ? "The route is taking long. Come back later: the vault below finishes the swap when the coin arrives." : "The route is taking long. It pays your address when it completes: this page shows it in your swaps."); return; }
-  noteSwap(deposit, { state: "paid", ztx: st.zcashTransactions[0] || null, gotZat: kind === "bonsai" ? null : st.arrivedZat });
-  if (kind === "shielded") { line.innerHTML = ok("Paid into the shielded pool") + paid + " · from here on, the amount and the address are hidden. Your Zcash wallet shows the coin after it syncs."; return; }
-  if (kind === "transparent") { line.innerHTML = ok("Native ZEC paid to your t1 address") + paid + " · an ordinary key holds it: not post-quantum."; return; }
+  const ztx = (st && st.zcashTransactions[0]) || (coin && coin.txid) || null, paid = ztx ? " · " + zx(ztx, "mainnet") : "";
+  if (st && st.failed && !coin) { noteSwap(deposit, { state: "failed" }); if (bonsai) store.del("nu8.pending"); line.innerHTML = bad("The swap did not go through (" + st.status + "). The route refunds the Solana address it was opened with."); return; }
+  if (!coin && (!st || !st.done)) { line.innerHTML = bad(bonsai ? "The route is taking long. Come back later: the vault below finishes the swap when the coin arrives." : "The route is taking long. It pays your address when it completes: this page shows it in your swaps."); return; }
+  noteSwap(deposit, Object.assign({ state: "paid", ztx, gotZat: bonsai ? null : st.arrivedZat }, bonsai || !from ? {} : { took: clock() }));
+  const time = from ? " · " + took(clock()) + " after the deposit" : "";
+  if (kind === "shielded") { line.innerHTML = ok("Paid into the shielded pool") + paid + time + " · from here on, the amount and the address are hidden. Your Zcash wallet shows the coin after it syncs."; return; }
+  if (kind === "transparent") { line.innerHTML = ok("Native ZEC paid to your t1 address") + paid + time + " · an ordinary key holds it: not post-quantum."; return; }
   line.innerHTML = ok("Native ZEC paid on Zcash") + paid;
-  const seen = say(out, "Waiting for a Zcash block to confirm the coin (about 75 seconds)…");
-  for (let i = 0; i < 60; i++) {
-    const c = await coinsOf(V.transit).catch(() => null);
-    if (c && c.coins.length) { seen.innerHTML = ok("Coin confirmed on your transit address") + " · " + zec(c.coins.reduce((n, x) => n + x.value, 0n)) + " ZEC"; break; }
-    await wait(12000);
-    if (i === 59) { seen.innerHTML = bad("The coin is not visible yet. The vault below finishes the swap when it is."); return; }
+  const seen = say(out, coin ? "" : "Waiting for a Zcash block to confirm the coin (about 75 seconds)…");
+  for (let i = 0; i < 240 && !coin; i++) {
+    coin = fresh(await coinsOf(V.transit).catch(() => null)) || null;
+    if (!coin) await wait(3000);
   }
+  if (!coin) { seen.innerHTML = bad("The coin is not visible yet. The vault below finishes the swap when it is."); return; }
+  seen.innerHTML = ok("Coin confirmed on your transit address") + " · " + zec(coin.value) + " ZEC";
   const r = await sweepTransit(dest, out);
-  if (r) noteSwap(deposit, { state: "bonsai", btx: r.txid, gotZat: String(r.outputs[0].value) });
+  if (r) { noteSwap(deposit, Object.assign({ state: "bonsai", btx: r.txid, gotZat: String(r.outputs[0].value) }, from ? { took: clock() } : {})); if (from) say(out, "Swap finished in <b>" + took(clock()) + "</b>, from the deposit to Bonsai."); }
 }
 
 // ---- sign one here ------------------------------------------------------------------------------
@@ -455,7 +476,7 @@ async function refresh() {
   if (main && main.length) for (const p of main) check("ok", "Written by this engine · mainnet", esc(p.step) + " · " + zx(p.txid, "mainnet"), API + "/v1/tx?txid=" + p.txid);
   else check("no", "Written by this engine · mainnet", "none recorded yet: the first move made through this page will be listed here", "");
   const route = check(H && H.solanaRoute.open ? "ok" : "bad", "Quantum Swap", H && H.solanaRoute.open ? "open · asking for a quote…" : "the route did not answer", API + "/v1/swap/quote?from=SOL&amount=1");
-  if (H && H.solanaRoute.open) ask("/v1/swap/quote?from=SOL&amount=1").then((q) => { route.querySelector("span").innerHTML = "open · 1 SOL swaps to at least " + esc(q.to.minimum) + " ZEC behind Bonsai, in about " + Math.max(1, Math.round(q.seconds / 60)) + " min · quote signed by the route at " + new Date(q.bridge.quotedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · no protocol fee"; }).catch((e) => { route.className = "c bad"; route.querySelector("i").textContent = "×"; route.querySelector("span").textContent = e.message; });
+  if (H && H.solanaRoute.open) swapQuote("SOL", "1", "bonsai").then((q) => { route.querySelector("span").innerHTML = "open · 1 SOL swaps to at least " + esc(q.to.minimum) + " ZEC behind Bonsai, in about " + Math.max(1, Math.round(q.seconds / 60)) + " min · quote signed by the route at " + new Date(q.bridge.quotedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · no protocol fee"; }).catch((e) => { route.className = "c bad"; route.querySelector("i").textContent = "×"; route.querySelector("span").textContent = e.message; });
   const sh = check(H && H.solanaRoute.open ? "ok" : "bad", "Route to the shielded pool", H && H.solanaRoute.open ? "asking for a quote…" : "the route did not answer", API + "/v1/route/quote?asset=SOL&amount=0.05&to=shielded");
   if (H && H.solanaRoute.open) ask("/v1/route/quote?asset=SOL&amount=0.05&to=shielded").then((q) => { sh.querySelector("span").innerHTML = "open · 0.05 SOL lands shielded as at least " + zec(q.landing.landsAtLeastZat) + " ZEC · paid by the route, not written by this engine · no arrival recorded here yet"; }).catch((e) => { sh.className = "c bad"; sh.querySelector("span").textContent = e.message; });
   check("no", "Route paying tu1 directly", "not live: the route refuses NU8 addresses today, hence the transit address", "");
@@ -519,7 +540,7 @@ $("wallet").onclick = chooseWallet; $("pickx").onclick = () => $("pick").close()
 $("vf").onsubmit = verify; $("demo").onclick = demo;
 $("mamt").oninput = estimate; $("mwith").onchange = () => { estimate(); paintBalance(); }; $("mto").onchange = estimate; $("mf").onsubmit = (e) => { e.preventDefault(); swap(false); };
 for (const b of document.querySelectorAll(".pct button")) b.onclick = () => share(Number(b.dataset.pct));
-new IntersectionObserver((seen) => { swapInView = seen.some((x) => x.isIntersecting); if (swapInView && !lastQuote) estimate(); }, { rootMargin: "200px" }).observe($("swap"));
+new IntersectionObserver((seen) => { swapInView = seen.some((x) => x.isIntersecting); if (swapInView && !asking && !busy && (!lastQuote || Date.now() - quoteAt > QUOTE_EVERY * 1000)) quoteNow(); }, { rootMargin: "200px" }).observe($("swap"));
 $("mman").onclick = () => { const box = $("mmanbox"); box.hidden = !box.hidden; $("mman").setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("mref").focus(); };
 $("mmanb").onclick = () => swap(true);
 $("vnew").onclick = () => makeVault(E.newWords());
@@ -531,7 +552,7 @@ $("v-forget").onclick = () => { if (confirm("Remove the vault from this browser?
 $("v-sweep").onclick = async () => { const out = $("vout"), b = $("v-sweep"), pending = store.get("nu8.pending"); b.disabled = true; say(out, "Moving the transit coin into Bonsai…", true); try { const r = await sweepTransit((pending && pending.dest) || V.bonsai, out), s = swaps().find((x) => x.kind === "bonsai" && x.state !== "bonsai" && x.state !== "failed"); if (r && s) noteSwap(s.id, { state: "bonsai", btx: r.txid, gotZat: String(r.outputs[0].value) }); } catch (e) { say(out, bad(e.message)); } finally { b.disabled = false; } };
 document.addEventListener("click", (e) => { const id = e.target && e.target.dataset && e.target.dataset.verify; if (id) { $("vtx").value = id; $("vnet").value = "mainnet"; verify(); } });
 
-statics(); agents(); paintWallet(); paintVault(); paintPath(); paintSwaps(); refreshSwaps();
+statics(); agents(); paintWallet(); paintVault(); paintPath(); paintSwaps(); refreshSwaps(); quoteNow();
 const wanted = new URLSearchParams(location.search);
 $("vtx").value = /^[0-9a-f]{64}$/.test(wanted.get("tx") || "") ? wanted.get("tx") : SAMPLE;
 if (wanted.get("net") === "testnet") $("vnet").value = "testnet";
